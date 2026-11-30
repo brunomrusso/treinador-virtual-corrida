@@ -29,7 +29,6 @@ export default function Today() {
   const total = plan.weeks[plan.weeks.length - 1].i + 1;
   const daysLeft = diffDays(today, plan.profile.raceDate);
   const inj = plan.injury && plan.injury.returnDate > today ? plan.injury : null;
-  const upcoming = all.filter(s => s.date > today && s.id !== next?.id && s.status === 'pending').sort((a, b) => (a.date < b.date ? -1 : 1)).slice(0, 2);
 
   return (
     <Screen>
@@ -64,11 +63,11 @@ export default function Today() {
             <T muted size={13}><Text style={{ fontFamily: f.display, color: c.ink }}>{Math.round(weekDoneKm(cw))}</Text> / {Math.round(weekPlannedKm(cw))} km</T>
           </Row>
           <Progress value={weekDoneKm(cw) / Math.max(1, weekPlannedKm(cw))} />
-          {upcoming.length ? (
+          {cw.sessions.length ? (
             <Card style={{ paddingVertical: 8, gap: 0 }}>
-              {upcoming.map(s => <SessionRow key={s.id} s={s} today={today} />)}
+              {cw.sessions.map(s => <SessionRow key={s.id} s={s} today={today} />)}
             </Card>
-          ) : null}
+          ) : <T muted size={13}>Sem treinos nesta semana.</T>}
         </View>
       ) : null}
 
