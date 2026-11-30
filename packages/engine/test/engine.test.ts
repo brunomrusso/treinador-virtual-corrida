@@ -161,3 +161,50 @@ test('persistência: toRows → fromRows devolve o mesmo estado', async () => {
   assert.deepEqual(back.weeks.map(w => [w.target, w.sessions.map(s => [s.id, s.km, s.status])]), p.weeks.map(w => [w.target, w.sessions.map(s => [s.id, s.km, s.status])]));
   assert.equal(back.weeks[0].sessions[0].rpe, 5);
 });
+
+const trailMixed: AthleteProfile = {
+  level: 'int', weeklyKm: 35, longestKm: 18, recentDist: 21.1, recentTime: '1:50:00', mode: 'trail', trailKm: 55, trailDplus: 2000,
+  raceName: 'KTR', raceDate: '2027-04-10', daysPerWeek: 4, availDays: [0, 1, 3, 5, 6], longDay: 5, release: 'weekly',
+  trailDays: [5, 6], treadmill: true,
+};
+
+test('trail: treinos têm versões trilha, esteira e rua', async () => {
+  const { TERRAINS } = await import('../src/index.ts');
+  const p = createPlan(trailMixed, TODAY);
+  const nonRace = all(p).filter(s => s.type !== 'race');
+  assert.ok(nonRace.every(s => s.variants && TERRAINS.every(t => s.variants![t]!.steps.length > 0)));
+});
+
+test('trail: terreno padrão segue os dias de trilha e a esteira', () => {
+  const p = createPlan(trailMixed, TODAY);
+  for (const s of all(p).filter(s => s.type !== 'race')) {
+    const expected = [5, 6].includes(weekday(s.date)) ? 'trail' : 'treadmill';
+    assert.equal(s.terrain, expected, `${s.date} ${s.title}`);
+  }
+  const noMill = createPlan({ ...trailMixed, treadmill: false }, TODAY);
+  assert.ok(all(noMill).filter(s => s.type !== 'race' && ![5, 6].includes(weekday(s.date))).every(s => s.terrain === 'road'));
+});
+
+test('trail: trocar o terreno do dia troca título, passos e km, e dá para voltar', async () => {
+  const { setSessionTerrain } = await import('../src/index.ts');
+  let p = createPlan(trailMixed, TODAY);
+  const long = all(p).find(s => s.type === 'long' && s.dplus > 0)!;
+  assert.equal(long.terrain, 'trail');
+  p = setSessionTerrain(p, long.id, 'road');
+  const road = all(p).find(s => s.id === long.id)!;
+  assert.equal(road.title, 'Longão na rua');
+  assert.ok(road.km > long.km, 'na rua o longão fica um pouco maior');
+  p = setSessionTerrain(p, long.id, 'treadmill');
+  assert.match(all(p).find(s => s.id === long.id)!.steps[0], /inclinação/);
+  p = setSessionTerrain(p, long.id, 'trail');
+  assert.deepEqual(all(p).find(s => s.id === long.id)!.steps, long.steps);
+});
+
+test('trail: aviso quando o longão cai em dia sem trilha', () => {
+  const p = createPlan({ ...trailMixed, trailDays: [6] }, TODAY);
+  assert.ok(p.warnings.some(w => /longão cai num dia sem acesso/.test(w)));
+});
+
+test('rua: planos de rua não ganham variantes de terreno', () => {
+  assert.ok(all(createPlan(half, TODAY)).every(s => !s.variants && !s.terrain));
+});

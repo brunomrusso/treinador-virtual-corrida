@@ -1,8 +1,8 @@
 import * as Crypto from 'expo-crypto';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  autoAdapt, createPlan, endInjury, moveSession, registerInjury, setSessionStatus, toISO, updateProfile,
-  type AthleteProfile, type PlanState, type Severity,
+  autoAdapt, createPlan, endInjury, moveSession, registerInjury, setSessionStatus, setSessionTerrain, toISO, updateProfile,
+  type AthleteProfile, type PlanState, type Severity, type Terrain,
 } from '@tvc/engine';
 import { archiveActivePlan, loadActivePlan, recordInjury, savePlan } from '../lib/planRepo';
 import { useAuth } from './AuthContext';
@@ -15,6 +15,7 @@ interface PlanValue {
   create: (p: AthleteProfile) => Promise<void>;
   setStatus: (id: string, status: 'pending' | 'done' | 'skipped', extra?: { realKm?: number | null; rpe?: number | null }) => Promise<void>;
   move: (id: string, toDate: string) => Promise<string | null>;
+  setTerrain: (id: string, terrain: Terrain) => Promise<void>;
   injury: (input: { severity: Severity; days: number; area?: string }) => Promise<void>;
   recovered: () => Promise<void>;
   changeProfile: (p: AthleteProfile) => Promise<void>;
@@ -71,6 +72,7 @@ export function PlanProvider({ children }: { children: ReactNode }) {
       await commit(r.state, plan);
       return r.warning;
     },
+    setTerrain: async (id, terrain) => { if (plan) await commit(setSessionTerrain(plan, id, terrain), plan); },
     injury: async input => {
       if (!plan) return;
       const next = registerInjury(plan, today, input);

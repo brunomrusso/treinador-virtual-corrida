@@ -4,7 +4,7 @@ import { Text } from 'react-native';
 import { athleteModel, fmtPace, parseTime, addDays, type AthleteProfile } from '@tvc/engine';
 import { PlanHeader } from '../../src/components/PlanHeader';
 import { brToISO, isoToBR, RoutineFields, routineError } from '../../src/components/RoutineFields';
-import { Btn, Card, Field, H, P, Row, Screen } from '../../src/components/ui';
+import { Btn, Card, Field, FieldRow, H, P, Row, Screen } from '../../src/components/ui';
 import { useAuth } from '../../src/state/AuthContext';
 import { usePlan } from '../../src/state/PlanContext';
 import { useColors } from '../../src/theme';
@@ -42,11 +42,11 @@ export default function Profile() {
 
       <Card>
         <H>Rotina e prova</H>
-        <RoutineFields value={draft} onChange={v => setDraft({ ...draft, ...v })} />
-        <Row style={{ alignItems: 'flex-start' }}>
+        <RoutineFields value={draft} trail={draft.mode === 'trail'} onChange={v => setDraft({ ...draft, ...v })} />
+        <FieldRow>
           <Field label="Data da prova" value={dateBR} onChangeText={setDateBR} placeholder="DD/MM/AAAA" />
           <Field label="Tempo-alvo" value={draft.goalTime ?? ''} onChangeText={v => setDraft({ ...draft, goalTime: v || undefined })} placeholder="opcional" />
-        </Row>
+        </FieldRow>
         {err ? <P small style={{ color: c.accentText, marginTop: 10 }}>{err}</P> : null}
         <Btn label={busy ? 'Salvando…' : 'Salvar e readaptar o plano'} kind="primary" onPress={save} disabled={!!err || busy} style={{ marginTop: 16 }} />
         <P muted small style={{ marginTop: 6 }}>Treinos já feitos ficam no histórico; só o que vem pela frente é recalculado.</P>

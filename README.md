@@ -4,6 +4,7 @@ App de planilhas de corrida que se adaptam ao atleta: rua e trail, todas as dist
 
 - Plano até a prova-alvo, com fases (base → construção → específico → polimento) e ritmos pelo VDOT.
 - Trail com altimetria: metas de D+ por semana e "km-esforço" (100 m D+ ≈ 1 km).
+- Trail flexível: cada treino tem versão **trilha, esteira e rua**. O atleta informa os dias em que tem trilha e se tem esteira; no dia, troca com um toque (a esteira converte D+ em inclinação; a rua usa ladeiras, escadas e um longão um pouco maior).
 - O atleta escolhe quantos dias treina e em quais dias; pode mudar o treino de dia dentro da semana.
 - Marca treino feito (km real e esforço) ou não feito.
 - Readapta sozinho: semana com baixa aderência, treino-chave perdido, lesão no meio do ciclo, mudança de rotina ou de prova.
@@ -32,8 +33,8 @@ Pré-requisitos: Node 22+, conta grátis no [Supabase](https://supabase.com), ap
    npm install
    cd apps/mobile && npx expo install --fix   # alinha as versões com o SDK atual do Expo
    ```
-2. **Criar o banco**: no Supabase, crie um projeto. Em *SQL Editor*, cole e rode o conteúdo de
-   `supabase/migrations/20261130000000_init.sql`. (Ou, com a CLI: `npx supabase link` e `npx supabase db push`.)
+2. **Criar o banco**: no Supabase, crie um projeto. Em *SQL Editor*, cole e rode, **em ordem**, cada arquivo de
+   `supabase/migrations/` (`20261130000000_init.sql`, depois `20261130120000_trail_terrain.sql`). (Ou, com a CLI: `npx supabase link` e `npx supabase db push`.)
 3. **Login por e-mail**: em *Authentication → Sign In / Providers → Email*, deixe ativo.
    Para testar mais rápido, desative "Confirm email"; reative antes de lançar.
 4. **Variáveis**: copie `apps/mobile/.env.example` para `apps/mobile/.env` e preencha URL e *anon key*

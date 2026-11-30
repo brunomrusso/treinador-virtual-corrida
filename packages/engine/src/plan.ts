@@ -1,4 +1,4 @@
-import type { AthleteProfile, Injury, ISODate, PlanState, Severity, Week } from './types.ts';
+import type { AthleteProfile, Injury, ISODate, PlanState, Severity, Terrain, Week } from './types.ts';
 import { addDays, diffDays, fmtShort, mondayOf, weekEnd } from './dates.ts';
 import { athleteModel, DEFAULT_VOLUME, half, planWarnings } from './model.ts';
 import { generateWeeks } from './generate.ts';
@@ -134,4 +134,12 @@ export function isReleased(st: PlanState, w: Week, today: ISODate): boolean { re
 export function releaseDate(st: PlanState, w: Week): ISODate {
   if (st.profile.release === 'monthly') return addDays(mondayOf(st.planStart), Math.floor(w.i / 4) * 28);
   return w.start;
+}
+
+/** Troca o terreno de um treino de trail (trilha, esteira ou rua) usando a versão pronta daquele treino. */
+export function setSessionTerrain(st: PlanState, id: string, terrain: Terrain): PlanState {
+  return { ...st, weeks: st.weeks.map(w => ({ ...w, sessions: w.sessions.map(s => {
+    if (s.id !== id || !s.variants?.[terrain]) return s;
+    return { ...s, ...s.variants[terrain]!, terrain };
+  }) })) };
 }

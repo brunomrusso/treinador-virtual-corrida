@@ -2,9 +2,10 @@ import type { AthleteProfile } from './types.ts';
 import type { AthleteModel } from './model.ts';
 import { half } from './model.ts';
 import { fmtPace, fmtTime } from './pace.ts';
+import { trailVariants, type TrailKind } from './terrain.ts';
 
-export interface Workout { title: string; km: number; steps: string[]; dplus?: number }
-type Item = [title: string, mainKm: number, main: string];
+export interface Workout { title: string; km: number; steps: string[]; dplus?: number; kind?: TrailKind; wu?: number; cd?: number; runWalk?: boolean }
+type Item = [title: string, mainKm: number, main: string, kind?: TrailKind];
 
 const easyRange = (m: AthleteModel) => `${fmtPace(m.paces.E[0])}–${fmtPace(m.paces.E[1])}`;
 
@@ -13,11 +14,12 @@ export function qualityWorkout(p: AthleteProfile, m: AthleteModel, phase: number
   const pc = m.paces, T = fmtPace(pc.T), I = fmtPace(pc.I), R = fmtPace(pc.R), P = fmtPace(pc.P), M = fmtPace(pc.M);
   let list: Item[];
   if (m.trail) {
+    const t = (title: string, km: number, kind: TrailKind): Item => [title, km, '', kind];
     list = ([
-      [soft ? ['Subidas curtas', 1.5, '6 × 30s subida firme (RPE 7), volta caminhando'] : ['Subidas curtas', 2.5, '10 × 45s subida forte (RPE 8), volta trotando']],
-      [['Subida contínua', 4, "3 × 8' subindo em esforço de limiar (RPE 7), descida trotando controlada"], ['Fartlek em trilha', 4, "8 × 2' forte / 2' leve em terreno ondulado"]],
-      [['Subidas longas + descida técnica', 5, "5 × 4' subida forte (RPE 8) + descida técnica em ritmo de prova"], ['Power hiking', 4, "6 × 3' subida caminhando forte (mãos nos joelhos ou bastão), volta trotando"], ['Limiar no plano', 5, `3 × 2 km em ${T}/km, rec 2'`]],
-      [['Ativação em subida', 2, '6 × 30s subida forte, recupera descendo']],
+      [soft ? t('Subidas curtas', 1.5, 'hills_short_soft') : t('Subidas curtas', 2.5, 'hills_short')],
+      [t('Subida contínua', 4, 'hills_cont'), t('Fartlek em trilha', 4, 'fartlek')],
+      [t('Subidas longas + descida técnica', 5, 'hills_down'), t('Power hiking', 4, 'hike'), t('Limiar no plano', 5, 'flat_threshold')],
+      [t('Ativação em subida', 2, 'activation')],
     ] as Item[][])[phase];
   } else if (soft) {
     list = ([
@@ -40,10 +42,11 @@ export function qualityWorkout(p: AthleteProfile, m: AthleteModel, phase: number
       [['Ativação', 2, `4 × 1' em ${P}/km, rec 1'30`], ['Afiação', 3, `3 × 1 km em ${P}/km, rec 2'`]],
     ] as Item[][])[phase];
   }
-  const [title, mainKm, main] = list[rotation % list.length];
+  const [title, mainKm, main, kind] = list[rotation % list.length];
   const small = budget < 5;
   const wu = small ? 1 : p.level === 'ini' ? 1.5 : 2, cd = small ? 1 : 1.5;
   const km = half(Math.max(wu + mainKm + cd, Math.min(budget, wu + mainKm + cd + 3)));
+  if (kind) return { ...trailVariants(p, m, { kind, title, km, dplus: 0, phase, wu, cd }).trail, kind, wu, cd };
   return { title, km, steps: [`Aquecimento: ${wu} km leve (${easyRange(m)}/km) + mobilidade`, main, `Desaquecimento: ${cd} km bem leve`, `Total ≈ ${km} km`] };
 }
 
@@ -51,25 +54,14 @@ export function easyRun(p: AthleteProfile, m: AthleteModel, km: number, weekVolu
   if (p.level === 'ini' && weekVolume < 13) {
     const run = weekVolume < 10 ? 2 : 4, mins = Math.round(km * m.paces.E[1]);
     const reps = Math.max(4, Math.round(mins / (run + 1)));
-    return { title: 'Corrida/caminhada', km, steps: [`${reps} × (${run}' trote leve + 1' caminhada)`, 'Ritmo de conversa: você deve conseguir falar frases inteiras', `≈ ${km} km / ${mins} min`] };
+    return { title: 'Corrida/caminhada', km, runWalk: true, kind: m.trail ? 'easy' : undefined, steps: [`${reps} × (${run}' trote leve + 1' caminhada)`, 'Ritmo de conversa: você deve conseguir falar frases inteiras', `≈ ${km} km / ${mins} min`] };
   }
-  return {
-    title: m.trail ? 'Rodagem em trilha' : 'Rodagem leve', km, dplus,
-    steps: [`${km} km em ${m.trail ? 'esforço leve (RPE 3–4)' : easyRange(m) + '/km'}`,
-      m.trail && dplus ? `Busque ~${dplus} m de D+ — caminhar nas subidas íngremes é estratégia, não fraqueza` : 'Ritmo de conversa (zona 2)',
-      'Opcional: 4 × 20s acelerações no final'],
-  };
+  if (m.trail) return { ...trailVariants(p, m, { kind: 'easy', title: 'Rodagem em trilha', km, dplus, phase: 0 }).trail, kind: 'easy' };
+  return { title: 'Rodagem leve', km, dplus, steps: [`${km} km em ${easyRange(m)}/km`, 'Ritmo de conversa (zona 2)', 'Opcional: 4 × 20s acelerações no final'] };
 }
 
 export function longRun(p: AthleteProfile, m: AthleteModel, km: number, phase: number, dplus: number): Workout {
-  if (m.trail) {
-    const eff = half(km + dplus / 100);
-    return { title: 'Longão em trilha', km, dplus, steps: [
-      `${km} km com ~${dplus} m D+ (≈ ${eff} km-esforço)`,
-      'Esforço por percepção: RPE 4–5; caminhe forte nas subidas íngremes',
-      phase >= 2 ? 'Treine a nutrição de prova: 30–60 g de carboidrato por hora e hidratação' : 'Trabalhe técnica de descida: passos curtos e olhar à frente',
-      `Tempo estimado: ${fmtTime(eff * m.paces.E[1] * 1.15)}`] };
-  }
+  if (m.trail) return { ...trailVariants(p, m, { kind: 'long', title: 'Longão em trilha', km, dplus, phase }).trail, kind: 'long' };
   const steps = [`${km} km em ${easyRange(m)}/km`];
   if (phase === 2 && p.level !== 'ini' && m.ref >= 21.1) {
     const fin = half(Math.min(km * 0.35, m.ref >= 42.2 ? 12 : 6));

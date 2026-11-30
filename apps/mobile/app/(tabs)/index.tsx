@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { Text, View } from 'react-native';
 import { addDays, currentWeek, DAY_LONG, parseDate, weekday, weekDoneKm, weekPlannedKm } from '@tvc/engine';
 import { PlanHeader } from '../../src/components/PlanHeader';
+import { TerrainPicker } from '../../src/components/TerrainPicker';
 import { RestRow, SessionRow, statusOf } from '../../src/components/SessionRow';
 import { Btn, Card, H, Notice, P, Row, Screen, Tag } from '../../src/components/ui';
 import { usePlan } from '../../src/state/PlanContext';
@@ -10,7 +11,7 @@ import { brand, useColors } from '../../src/theme';
 const fmtDate = (s: string) => `${DAY_LONG[weekday(s)]}, ${parseDate(s).getDate()}/${String(parseDate(s).getMonth() + 1).padStart(2, '0')}`;
 
 export default function Today() {
-  const { plan, today, setStatus, recovered } = usePlan();
+  const { plan, today, setStatus, setTerrain, recovered } = usePlan();
   const c = useColors();
   if (!plan) return null;
   const all = plan.weeks.flatMap(w => w.sessions);
@@ -39,6 +40,9 @@ export default function Today() {
             </View>
             <Text style={{ color: c.accentText, fontSize: 56, fontWeight: '800' }}>{next.km}<Text style={{ fontSize: 20, color: c.muted }}> km</Text></Text>
           </Row>
+          <View style={{ paddingHorizontal: 18, marginTop: -8, marginBottom: 8 }}>
+            <TerrainPicker session={next} onChange={t => setTerrain(next.id, t)} />
+          </View>
           <View style={{ paddingHorizontal: 18 }}>
             {next.steps.map((st, i) => <P key={i} style={{ marginVertical: 3 }}>{i + 1}. {st}</P>)}
           </View>

@@ -7,12 +7,13 @@ import { Btn, Chips, Field, H, Label, Notice, P, Row, Tag } from '../../src/comp
 import { usePlan } from '../../src/state/PlanContext';
 import { useColors } from '../../src/theme';
 import { notify } from '../../src/lib/notify';
+import { TerrainPicker } from '../../src/components/TerrainPicker';
 
 const label = (d: string) => `${DAY_SHORT[weekday(d)]} ${parseDate(d).getDate()}`;
 
 export default function SessionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { plan, today, setStatus, move } = usePlan();
+  const { plan, today, setStatus, move, setTerrain } = usePlan();
   const c = useColors();
   const [mode, setMode] = useState<'view' | 'done' | 'move' | 'makeup'>('view');
   const [realKm, setRealKm] = useState('');
@@ -40,6 +41,7 @@ export default function SessionScreen() {
       <Row><Tag type={s.type} /><P muted small>{DAY_LONG[weekday(s.date)]}, {parseDate(s.date).getDate()}/{parseDate(s.date).getMonth() + 1}</P></Row>
       <View style={{ marginTop: 10 }}><H size={26}>{s.title} · {s.km} km</H></View>
       {s.dplus ? <P muted small>{s.dplus} m D+</P> : null}
+      <TerrainPicker session={s} onChange={t => setTerrain(s.id, t)} />
       <View style={{ marginTop: 12 }}>{s.steps.map((x, i) => <P key={i} style={{ marginVertical: 3 }}>{i + 1}. {x}</P>)}</View>
       {st === 'done' ? <P style={{ marginTop: 12, fontWeight: '600' }}>Feito{s.realKm ? ` · ${s.realKm} km` : ''}{s.rpe ? ` · esforço ${s.rpe}/10` : ''}</P> : null}
 

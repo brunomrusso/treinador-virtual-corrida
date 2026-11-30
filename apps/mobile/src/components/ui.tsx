@@ -104,3 +104,8 @@ const s = StyleSheet.create({
   bandSm: { color: '#fff', opacity: 0.92, fontSize: 15, marginTop: 4 },
   bandTitle: { color: '#fff', fontSize: 38, fontWeight: '800', lineHeight: 42, marginTop: 2 },
 });
+
+/** Dois campos lado a lado com as caixas alinhadas, mesmo quando um rótulo quebra em duas linhas. */
+export function FieldRow({ children }: { children: ReactNode }) {
+  return <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>{children}</View>;
+}

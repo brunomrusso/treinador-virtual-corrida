@@ -2,6 +2,7 @@ import type { AthleteProfile, Injury, ISODate, Session, Week } from './types.ts'
 import { addDays, diffDays, mondayOf } from './dates.ts';
 import { athleteModel, clamp, half, phaseOf, weekLayout, type AthleteModel } from './model.ts';
 import { easyRun, longRun, qualityWorkout, raceDay, type Workout } from './workouts.ts';
+import { defaultTerrain, trailVariants } from './terrain.ts';
 
 const LONG_SHARE: Record<number, number> = { 1: 1, 2: 0.55, 3: 0.4, 4: 0.33, 5: 0.3, 6: 0.28, 7: 0.26 };
 const TAPER_CURVE: Record<number, number[]> = { 1: [0.5], 2: [0.7, 0.45], 3: [0.75, 0.6, 0.4] };
@@ -66,14 +67,21 @@ export function generateWeeks(p: AthleteProfile, ctx: GenerateContext): Generate
     const softQ = p.level === 'ini' || (!!inj && i >= retW && i - retW === noQ);
     const dTarget = m.trail ? vol * m.dplusPerKm * [0.5, 0.8, 1, 0.5][phase] : 0;
     const sessions: Session[] = [];
-    const mk = (date: ISODate, type: Session['type'], w: Workout, hard: boolean, dplus: number): Session => ({
-      id: `r${ctx.revision}-${date}-${type}`, date, type, hard, title: w.title, km: w.km,
-      dplus: w.dplus ?? dplus, steps: w.steps, status: 'pending',
-    });
+    const mk = (date: ISODate, type: Session['type'], w: Workout, hard: boolean, dplus: number): Session => {
+      const base: Session = {
+        id: `r${ctx.revision}-${date}-${type}`, date, type, hard, title: w.title, km: w.km,
+        dplus: w.dplus ?? dplus, steps: w.steps, status: 'pending',
+      };
+      if (!m.trail || !w.kind) return base;
+      // Trail: guarda as versões trilha/esteira/rua e começa pelo terreno disponível naquele dia
+      const variants = trailVariants(p, m, { kind: w.kind, title: w.title, km: w.km, dplus, phase, wu: w.wu, cd: w.cd, runWalk: w.runWalk ? w.steps : undefined });
+      const terrain = defaultTerrain(p, date);
+      return { ...base, ...variants[terrain], terrain, variants };
+    };
 
     if (vol > 0) {
       const longCap = Math.min(m.maxLong, longBase + 1.5 * (i - k + 1));
-      let longKm = half(clamp(vol * Math.max(LONG_SHARE[n] ?? 0.3, m.ref >= 42.2 ? 0.32 : 0), 3, longCap));
+      let longKm = half(clamp(vol * Math.max(LONG_SHARE[n] ?? 0.3, m.ref >= 42.2 ? 0.32 : 0, m.trail && m.raceKm > 30 ? 0.4 : 0), 3, longCap));
       if (recovery) longKm = half(longKm * 0.8);
       let used = longKm, rot = 0;
       const qs = new Map<number, Workout>();

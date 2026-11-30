@@ -4,6 +4,8 @@ export type Release = 'weekly' | 'monthly';
 export type SessionType = 'easy' | 'quality' | 'long' | 'race';
 export type SessionStatus = 'pending' | 'done' | 'skipped';
 export type Severity = 'leve' | 'moderada' | 'grave';
+/** Onde o treino de trail é feito naquele dia */
+export type Terrain = 'trail' | 'treadmill' | 'road';
 /** Data local no formato YYYY-MM-DD */
 export type ISODate = string;
 
@@ -32,7 +34,13 @@ export interface AthleteProfile {
   availDays: number[];
   longDay: number;
   release: Release;
+  /** Trail: dias (0=seg..6=dom) em que o atleta consegue ir à trilha. Ausente = todos. */
+  trailDays?: number[];
+  /** Trail: tem esteira disponível? Define a alternativa padrão nos dias sem trilha. */
+  treadmill?: boolean;
 }
+
+export interface SessionVariant { title: string; km: number; dplus: number; steps: string[] }
 
 export interface Session {
   id: string;
@@ -47,6 +55,9 @@ export interface Session {
   realKm?: number | null;
   rpe?: number | null;
   moved?: boolean;
+  /** Só em planos de trail: terreno escolhido e as versões do treino para cada terreno */
+  terrain?: Terrain;
+  variants?: Partial<Record<Terrain, SessionVariant>>;
 }
 
 export interface Week {

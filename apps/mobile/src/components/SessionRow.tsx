@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
-import { DAY_SHORT, parseDate, weekday, type Session } from '@tvc/engine';
+import { DAY_SHORT, parseDate, TERRAIN_LABEL, weekday, type Session } from '@tvc/engine';
 import { brand, useColors } from '../theme';
 
 export function statusOf(s: Session, today: string) {
@@ -18,7 +18,7 @@ export function SessionRow({ s, today }: { s: Session; today: string }) {
       <View style={{ flex: 1 }}>
         <Text style={{ color: c.ink, fontWeight: '700', fontSize: 16 }}>{s.title}</Text>
         <Text style={{ color: c.muted, fontSize: 14 }}>
-          {s.km} km{s.dplus ? ` · ${s.dplus} m D+` : ''}{s.moved ? ' · remarcado' : ''}{st === 'missed' ? ' · não registrado' : ''}
+          {s.km} km{s.dplus ? ` · ${s.dplus} m D+` : ''}{s.terrain ? ` · ${TERRAIN_LABEL[s.terrain].toLowerCase()}` : ''}{s.moved ? ' · remarcado' : ''}{st === 'missed' ? ' · não registrado' : ''}
         </Text>
       </View>
       <View accessibilityLabel={st} style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderStyle: st === 'missed' ? 'dashed' : 'solid',

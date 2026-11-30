@@ -5,7 +5,7 @@ import {
   type AthleteProfile, type Level,
 } from '@tvc/engine';
 import { brToISO, isoToBR, RoutineFields, routineError } from '../src/components/RoutineFields';
-import { Band, Btn, Card, Chips, Field, Label, Notice, P, Row, Screen } from '../src/components/ui';
+import { Band, Btn, Card, Chips, Field, FieldRow, Label, Notice, P, Row, Screen } from '../src/components/ui';
 import { usePlan } from '../src/state/PlanContext';
 import { useColors } from '../src/theme';
 
@@ -22,6 +22,7 @@ export default function Onboarding() {
     mode: 'road' as 'road' | 'trail', goalDist: 21.1, trailKm: '', trailDplus: '', raceName: '',
     raceDateBR: isoToBR(addDays(toISO(new Date()), 112)), goalTime: '',
     daysPerWeek: 4, availDays: [1, 3, 5, 6], longDay: 6, release: 'weekly' as 'weekly' | 'monthly',
+    trailDays: [5, 6] as number[], treadmill: false,
   });
   const up = (patch: Partial<typeof f>) => setF(prev => ({ ...prev, ...patch }));
   const raceDate = brToISO(f.raceDateBR);
@@ -32,6 +33,7 @@ export default function Onboarding() {
     mode: f.mode, goalDist: f.mode === 'road' ? f.goalDist : undefined, trailKm: num(f.trailKm), trailDplus: num(f.trailDplus),
     raceName: f.raceName.trim() || undefined, raceDate, goalTime: f.goalTime || undefined,
     daysPerWeek: f.daysPerWeek, availDays: f.availDays, longDay: f.longDay, release: f.release,
+    ...(f.mode === 'trail' ? { trailDays: f.trailDays.filter(d => f.availDays.includes(d)), treadmill: f.treadmill } : {}),
   }) : null, [f, raceDate]);
 
   const error = (() => {
@@ -60,10 +62,11 @@ export default function Onboarding() {
       <Card>
         {step === 0 && <>
           <Field label="Há quanto tempo corre? (anos)" value={f.years} onChangeText={v => up({ years: v })} keyboardType="decimal-pad" placeholder="ex.: 2" />
-          <Row style={{ alignItems: 'flex-start' }}>
-            <Field label="Volume semanal (km)" value={f.weeklyKm} onChangeText={v => up({ weeklyKm: v })} keyboardType="decimal-pad" placeholder="ex.: 25" hint="Média das últimas 4 semanas. 0 se está começando." />
-            <Field label="Maior corrida no mês (km)" value={f.longestKm} onChangeText={v => up({ longestKm: v })} keyboardType="decimal-pad" placeholder="ex.: 12" />
-          </Row>
+          <FieldRow>
+            <Field label="Km por semana" value={f.weeklyKm} onChangeText={v => up({ weeklyKm: v })} keyboardType="decimal-pad" placeholder="ex.: 25" />
+            <Field label="Maior treino do mês (km)" value={f.longestKm} onChangeText={v => up({ longestKm: v })} keyboardType="decimal-pad" placeholder="ex.: 12" />
+          </FieldRow>
+          <P muted small style={{ marginTop: 6 }}>Km por semana: média das últimas 4 semanas (0 se está começando).</P>
           <Label>Prova ou teste recente (opcional, define seus ritmos)</Label>
           <Chips options={[[5, '5 km'], [10, '10 km'], [21.1, '21 km'], [42.2, '42 km']]} value={f.recentDist} onChange={v => up({ recentDist: v })} />
           <Field label="Tempo" value={f.recentTime} onChangeText={v => up({ recentTime: v })} placeholder="ex.: 52:30" />
@@ -83,20 +86,20 @@ export default function Onboarding() {
             <Label>Distância-alvo</Label>
             <Chips options={[[5, '5 km'], [10, '10 km'], [21.1, '21 km'], [42.2, '42 km']]} value={f.goalDist} onChange={v => up({ goalDist: v })} />
           </> : <>
-            <Row style={{ alignItems: 'flex-start' }}>
+            <FieldRow>
               <Field label="Distância (km)" value={f.trailKm} onChangeText={v => up({ trailKm: v })} keyboardType="decimal-pad" placeholder="ex.: 25" />
               <Field label="Altimetria D+ (m)" value={f.trailDplus} onChangeText={v => up({ trailDplus: v })} keyboardType="number-pad" placeholder="ex.: 1200" />
-            </Row>
+            </FieldRow>
             <P muted small style={{ marginTop: 6 }}>A altimetria vira "km-esforço": cada 100 m de subida conta como 1 km a mais.</P>
           </>}
           <Field label="Nome da prova" value={f.raceName} onChangeText={v => up({ raceName: v })} placeholder="ex.: Meia de São Paulo" />
-          <Row style={{ alignItems: 'flex-start' }}>
+          <FieldRow>
             <Field label="Data da prova" value={f.raceDateBR} onChangeText={v => up({ raceDateBR: v })} placeholder="DD/MM/AAAA" keyboardType="numbers-and-punctuation" />
-            <Field label="Tempo-alvo (opcional)" value={f.goalTime} onChangeText={v => up({ goalTime: v })} placeholder="ex.: 1:55:00" />
-          </Row>
+            <Field label="Tempo-alvo" value={f.goalTime} onChangeText={v => up({ goalTime: v })} placeholder="opcional, ex.: 6:30:00" />
+          </FieldRow>
         </>}
 
-        {step === 2 && <RoutineFields value={f} onChange={v => up(v)} />}
+        {step === 2 && <RoutineFields value={f} trail={f.mode === 'trail'} onChange={v => up({ ...v, trailDays: v.trailDays ?? f.trailDays, treadmill: !!v.treadmill })} />}
 
         {step === 3 && profile && <Review profile={profile} today={today} />}
 
