@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Alert } from 'react-native';
 import { supabase } from '../../src/lib/supabase';
 import { Band, Btn, Card, Chips, Field, H, P, Screen } from '../../src/components/ui';
+import { notify } from '../../src/lib/notify';
 
 export default function Login() {
   const [mode, setMode] = useState<'in' | 'up'>('in');
@@ -19,10 +19,10 @@ export default function Login() {
       } else {
         const { data, error } = await supabase.auth.signUp({ email: email.trim(), password, options: { data: { display_name: name.trim() } } });
         if (error) throw error;
-        if (!data.session) Alert.alert('Confirme seu e-mail', 'Enviamos um link de confirmação. Depois de confirmar, entre com seu e-mail e senha.');
+        if (!data.session) notify('Confirme seu e-mail', 'Enviamos um link de confirmação. Depois de confirmar, entre com seu e-mail e senha.');
       }
     } catch (e: any) {
-      Alert.alert('Não foi possível entrar', translate(e?.message));
+      notify('Não foi possível entrar', translate(e?.message));
     } finally { setBusy(false); }
   }
 

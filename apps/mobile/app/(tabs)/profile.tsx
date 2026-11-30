@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Text } from 'react-native';
+import { Text } from 'react-native';
 import { athleteModel, fmtPace, parseTime, addDays, type AthleteProfile } from '@tvc/engine';
 import { PlanHeader } from '../../src/components/PlanHeader';
 import { brToISO, isoToBR, RoutineFields, routineError } from '../../src/components/RoutineFields';
@@ -8,6 +8,7 @@ import { Btn, Card, Field, H, P, Row, Screen } from '../../src/components/ui';
 import { useAuth } from '../../src/state/AuthContext';
 import { usePlan } from '../../src/state/PlanContext';
 import { useColors } from '../../src/theme';
+import { confirmAction } from '../../src/lib/notify';
 
 export default function Profile() {
   const { plan, today, changeProfile, reset } = usePlan();
@@ -60,8 +61,7 @@ export default function Profile() {
 
       <Card>
         <Row>
-          <Btn label="Refazer plano do zero" kind="ghost" onPress={() => Alert.alert('Refazer o plano?', 'O ciclo atual será arquivado e você passará pelo cadastro de novo.', [
-            { text: 'Cancelar', style: 'cancel' }, { text: 'Refazer', style: 'destructive', onPress: reset }])} />
+          <Btn label="Refazer plano do zero" kind="ghost" onPress={() => confirmAction('Refazer o plano?', 'O ciclo atual será arquivado e você passará pelo cadastro de novo.', 'Refazer', reset)} />
           <Btn label="Sair" kind="ghost" onPress={signOut} />
         </Row>
         <Text style={{ color: c.muted, fontSize: 13, marginTop: 10 }}>Este app não substitui orientação médica. Em caso de dor forte ou persistente, procure um profissional.</Text>

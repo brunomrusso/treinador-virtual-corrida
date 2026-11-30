@@ -1,11 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { addDays, DAY_LONG, DAY_SHORT, freeDaysForMakeup, parseDate, weekday } from '@tvc/engine';
 import { statusOf } from '../../src/components/SessionRow';
 import { Btn, Chips, Field, H, Label, Notice, P, Row, Tag } from '../../src/components/ui';
 import { usePlan } from '../../src/state/PlanContext';
 import { useColors } from '../../src/theme';
+import { notify } from '../../src/lib/notify';
 
 const label = (d: string) => `${DAY_SHORT[weekday(d)]} ${parseDate(d).getDate()}`;
 
@@ -27,7 +28,7 @@ export default function SessionScreen() {
   async function doMove(d: string) {
     const warn = await move(s!.id, d);
     router.back();
-    if (warn) Alert.alert('Treino movido', warn);
+    if (warn) notify('Treino movido', warn);
   }
   async function skip() {
     await setStatus(s!.id, 'skipped');

@@ -1,12 +1,12 @@
 import * as Crypto from 'expo-crypto';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Alert } from 'react-native';
 import {
   autoAdapt, createPlan, endInjury, moveSession, registerInjury, setSessionStatus, toISO, updateProfile,
   type AthleteProfile, type PlanState, type Severity,
 } from '@tvc/engine';
 import { archiveActivePlan, loadActivePlan, recordInjury, savePlan } from '../lib/planRepo';
 import { useAuth } from './AuthContext';
+import { notify } from '../lib/notify';
 
 interface PlanValue {
   loading: boolean;
@@ -35,7 +35,7 @@ export function PlanProvider({ children }: { children: ReactNode }) {
   const commit = useCallback(async (next: PlanState, prev: PlanState | null) => {
     setPlan(next);
     try { await savePlan(planId.current!, next); }
-    catch (e: any) { setPlan(prev); Alert.alert('Não foi possível salvar', e?.message ?? 'Verifique sua conexão e tente de novo.'); throw e; }
+    catch (e: any) { setPlan(prev); notify('Não foi possível salvar', e?.message ?? 'Verifique sua conexão e tente de novo.'); throw e; }
   }, []);
 
   const reload = useCallback(async () => {
@@ -48,9 +48,9 @@ export function PlanProvider({ children }: { children: ReactNode }) {
       const { state, adapted } = autoAdapt(stored.state, today);
       if (state !== stored.state) await commit(state, stored.state).catch(() => {});
       else setPlan(state);
-      if (adapted) Alert.alert('Plano readaptado', state.log[0]?.text ?? '');
+      if (adapted) notify('Plano readaptado', state.log[0]?.text ?? '');
     } catch (e: any) {
-      Alert.alert('Erro ao carregar o plano', e?.message ?? '');
+      notify('Erro ao carregar o plano', e?.message ?? '');
     } finally { setLoading(false); }
   }, [userId, today, commit]);
 
@@ -67,7 +67,7 @@ export function PlanProvider({ children }: { children: ReactNode }) {
     move: async (id, toDate) => {
       if (!plan) return null;
       const r = moveSession(plan, id, toDate);
-      if (r.error) { Alert.alert('Não dá para mover', r.error); return null; }
+      if (r.error) { notify('Não dá para mover', r.error); return null; }
       await commit(r.state, plan);
       return r.warning;
     },
