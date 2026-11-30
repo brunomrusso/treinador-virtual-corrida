@@ -94,7 +94,7 @@ export default function ZonesScreen() {
       <Card>
         <Display size={17}>Ritmo</Display>
         <T muted size={12}>Vem de uma prova ou teste recente. O mais comum é um teste de 3 km; para provas longas, prefira 5 km ou o teste de 30 min.</T>
-        <Choice options={[[3, '3 km'], [5, '5 km'], [10, '10 km'], [21.1, '21 km']]} value={v.refDist} onChange={x => up({ refDist: x })} columns={4} />
+        <Choice options={[[3, '3k'], [5, '5k'], [10, '10k'], [21.1, '21k']]} value={v.refDist} onChange={x => up({ refDist: x })} columns={4} />
         <Field label="Tempo" value={v.refTime} onChangeText={x => up({ refTime: x })} placeholder="ex.: 12:30" />
         {!timeOk ? <T size={12} color={c.danger}>Use o formato mm:ss ou h:mm:ss.</T> : null}
       </Card>

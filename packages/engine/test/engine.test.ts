@@ -437,3 +437,12 @@ test('ajustes do treinador: o mesmo aviso no mesmo dia não se repete', () => {
   p = updateProfile(p, TODAY, p.profile, 'Zonas atualizadas.');
   assert.equal(p.log[0].text, 'Zonas atualizadas.');
 });
+
+test('persistência: avisos repetidos já gravados são juntados ao carregar', async () => {
+  const { toRows, fromRows } = await import('../src/index.ts');
+  const p = createPlan(half, TODAY);
+  const dup = { ...p, log: [{ date: TODAY, kind: 'adapted' as const, text: 'X' }, { date: TODAY, kind: 'adapted' as const, text: 'X' }, ...p.log] };
+  const r = toRows('id', dup);
+  const back = fromRows(r.p_plan, r.p_weeks, r.p_sessions, r.p_events.map((e, i) => ({ ...e, seq: i })));
+  assert.equal(back.log.filter(l => l.text === 'X').length, 1);
+});

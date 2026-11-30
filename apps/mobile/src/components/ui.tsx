@@ -67,9 +67,9 @@ export function Choice<V extends string | number>({ options, value, onChange, co
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
       {options.map(([v, l]) => (
         <Pressable key={String(v)} accessibilityRole="button" accessibilityState={{ selected: on(v) }} onPress={() => onChange(v)}
-          style={{ flexGrow: 1, flexBasis: columns ? `${100 / columns - 3}%` : 'auto', minWidth: 52, minHeight: 46, paddingHorizontal: 12, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
+          style={{ flexGrow: 1, flexBasis: columns ? `${100 / columns - 3}%` : 'auto', minWidth: 44, minHeight: 46, paddingHorizontal: (columns ?? 0) >= 4 ? 4 : 12, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
             backgroundColor: on(v) ? c.accentSoft : c.surface, borderWidth: on(v) ? 1.5 : 1, borderColor: on(v) ? c.accent : c.line }}>
-          <Text style={{ color: c.ink, fontFamily: on(v) ? f.semi : f.medium, fontSize: 14, textAlign: 'center' }}>{l}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: c.ink, fontFamily: on(v) ? f.semi : f.medium, fontSize: (columns ?? 0) >= 5 ? 13 : 14, textAlign: 'center' }}>{l}</Text>
         </Pressable>
       ))}
     </View>

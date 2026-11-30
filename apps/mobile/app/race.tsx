@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { addDays, parseTime, raceWarnings, type Race } from '@tvc/engine';
-import { brToISO, isoToBR } from '../src/components/RoutineFields';
+import { DateField } from '../src/components/DateField';
 import { Btn, Choice, Display, Field, FieldRow, IconBtn, Label, Notice, Row, Screen, T } from '../src/components/ui';
 import { confirmAction } from '../src/lib/notify';
 import { usePlan } from '../src/state/PlanContext';
@@ -18,10 +18,10 @@ export default function RaceForm() {
   const isTarget = id === 'target';
   const existing = plan?.races?.find(r => r.id === id);
   const init = isTarget && p
-    ? { name: p.raceName ?? '', mode: p.mode, km: String(p.mode === 'trail' ? p.trailKm ?? '' : p.goalDist ?? ''), dplus: String(p.trailDplus ?? ''), dateBR: isoToBR(p.raceDate), goal: p.goalTime ?? '', priority: 'B' as 'B' | 'C' }
+    ? { name: p.raceName ?? '', mode: p.mode, km: String(p.mode === 'trail' ? p.trailKm ?? '' : p.goalDist ?? ''), dplus: String(p.trailDplus ?? ''), date: p.raceDate as string | null, goal: p.goalTime ?? '', priority: 'B' as 'B' | 'C' }
     : existing
-      ? { name: existing.name, mode: existing.mode, km: String(existing.km), dplus: String(existing.dplus ?? ''), dateBR: isoToBR(existing.date), goal: existing.goalTime ?? '', priority: existing.priority }
-      : { name: '', mode: 'road' as const, km: '10', dplus: '', dateBR: '', goal: '', priority: 'B' as 'B' | 'C' };
+      ? { name: existing.name, mode: existing.mode, km: String(existing.km), dplus: String(existing.dplus ?? ''), date: existing.date as string | null, goal: existing.goalTime ?? '', priority: existing.priority }
+      : { name: '', mode: 'road' as const, km: '10', dplus: '', date: null as string | null, goal: '', priority: 'B' as 'B' | 'C' };
   const [f, setF] = useState(init);
   const [busy, setBusy] = useState(false);
   const up = (patch: Partial<typeof f>) => setF(prev => ({ ...prev, ...patch }));
@@ -29,10 +29,10 @@ export default function RaceForm() {
   if (!plan || !p) return null;
 
   const km = Number(f.km.replace(',', '.'));
-  const date = brToISO(f.dateBR);
+  const date = f.date;
   const roadChoice = f.mode === 'road' && ROAD.includes(km) ? km : -1;
   const error = !(km > 0) ? 'Informe a distância.'
-    : !date ? 'Data no formato DD/MM/AAAA.'
+    : !date ? 'Escolha a data da prova.'
     : isTarget && date < addDays(today, 14) ? 'A prova alvo precisa estar a pelo menos 2 semanas.'
     : !isTarget && date < today ? 'A data já passou.'
     : !isTarget && date >= p.raceDate ? 'Provas B e C precisam ser antes da prova alvo. Para mudar a prova alvo, edite-a na aba Provas.'
@@ -75,7 +75,7 @@ export default function RaceForm() {
       {f.mode === 'road' ? (
         <View>
           <Label>Distância</Label>
-          <Choice options={[[5, '5 km'], [10, '10 km'], [21.1, '21 km'], [42.2, '42 km'], ...(isTarget ? [] : [[-1, 'Outra'] as [number, string]])]} value={roadChoice} onChange={v => up({ km: v > 0 ? String(v) : '' })} columns={isTarget ? 4 : 5} />
+          <Choice options={[[5, '5k'], [10, '10k'], [21.1, '21k'], [42.2, '42k'], ...(isTarget ? [] : [[-1, 'Outra'] as [number, string]])]} value={roadChoice} onChange={v => up({ km: v > 0 ? String(v) : '' })} columns={isTarget ? 4 : 5} />
           {!isTarget && roadChoice === -1 ? <View style={{ marginTop: 10 }}><Field label="Distância" unit="km" value={f.km} onChangeText={v => up({ km: v })} keyboardType="decimal-pad" placeholder="15" /></View> : null}
         </View>
       ) : (
@@ -84,10 +84,8 @@ export default function RaceForm() {
           <Field label="Altimetria D+" unit="m" value={f.dplus} onChangeText={v => up({ dplus: v })} keyboardType="number-pad" placeholder="900" />
         </FieldRow>
       )}
-      <FieldRow>
-        <Field label="Data" value={f.dateBR} onChangeText={v => up({ dateBR: v })} placeholder="DD/MM/AAAA" keyboardType="numbers-and-punctuation" />
-        <Field label="Tempo-alvo" value={f.goal} onChangeText={v => up({ goal: v })} placeholder="opcional" />
-      </FieldRow>
+      <DateField label="Data" value={f.date} onChange={d => up({ date: d })} min={isTarget ? addDays(today, 14) : today} max={isTarget ? undefined : addDays(p.raceDate, -1)} />
+      <Field label="Tempo-alvo (opcional)" value={f.goal} onChangeText={v => up({ goal: v })} placeholder="ex.: 1:45:00" />
 
       {!isTarget ? (
         <View>

@@ -46,7 +46,9 @@ export function fromRows(plan: PlanRow, weeks: WeekRow[], sessions: SessionRow[]
   }
   return {
     profile: plan.athlete_profile, planStart: plan.plan_start, revision: plan.revision, weeks: ws,
-    log: [...events].sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0)).map(e => ({ date: e.date, kind: e.kind, text: e.text })),
+    // junta avisos repetidos (mesmo dia e mesmo texto), inclusive os gravados antes dessa regra existir
+    log: [...events].sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0)).map(e => ({ date: e.date, kind: e.kind, text: e.text }))
+      .filter((e, i, arr) => arr.findIndex(x => x.date === e.date && x.text === e.text) === i),
     evaluated: plan.evaluated ?? [], injury: plan.injury, warnings: plan.warnings ?? [], tests: plan.tests ?? [], races: plan.races ?? [],
   };
 }

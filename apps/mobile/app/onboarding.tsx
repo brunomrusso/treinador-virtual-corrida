@@ -4,7 +4,8 @@ import {
   addDays, athleteModel, DAY_LONG, fmtPace, fmtTime, parseTime, planWarnings, suggestLevel, toISO,
   type AthleteProfile, type Level,
 } from '@tvc/engine';
-import { brToISO, isoToBR, RoutineFields, routineError } from '../src/components/RoutineFields';
+import { isoToBR, RoutineFields, routineError } from '../src/components/RoutineFields';
+import { DateField } from '../src/components/DateField';
 import { Btn, Card, Choice, Display, Field, FieldRow, IconBtn, Label, Notice, Row, Screen, Stat, T, Toggle } from '../src/components/ui';
 import { usePlan } from '../src/state/PlanContext';
 import { c } from '../src/theme';
@@ -26,12 +27,12 @@ export default function Onboarding() {
     years: 2, weeklyKm: '', longestKm: '', longestEverKm: '', returning: false, pastWeeklyKm: '', monthsOff: '',
     recentDist: 10, recentTime: '', recentInjury: false, level: 'int' as Level, levelTouched: false,
     mode: 'road' as 'road' | 'trail', goalDist: 21.1, trailKm: '', trailDplus: '', raceName: '',
-    raceDateBR: isoToBR(addDays(toISO(new Date()), 112)), goalTime: '',
+    raceDate: null as string | null, goalTime: '',
     daysPerWeek: 4, availDays: [1, 3, 5, 6], longDay: 6, release: 'weekly' as 'weekly' | 'monthly',
     trailDays: [5, 6] as number[], treadmill: false,
   });
   const up = (patch: Partial<typeof f>) => setF(prev => ({ ...prev, ...patch }));
-  const raceDate = brToISO(f.raceDateBR);
+  const raceDate = f.raceDate;
   const suggested = suggestLevel({ weeklyKm: num(f.weeklyKm), years: f.years, pastWeeklyKm: f.returning ? num(f.pastWeeklyKm) : undefined });
   const level = f.levelTouched ? f.level : suggested;
 
@@ -52,7 +53,7 @@ export default function Onboarding() {
     }
     if (step === 1) {
       if (f.mode === 'trail' && !(Number(f.trailKm) > 0)) return 'Informe a distância da prova de trail.';
-      if (!raceDate) return 'Data da prova no formato DD/MM/AAAA.';
+      if (!raceDate) return 'Escolha a data da prova.';
       if (raceDate < addDays(today, 14)) return 'A prova precisa estar a pelo menos 2 semanas.';
       if (f.goalTime && !parseTime(f.goalTime)) return 'Tempo-alvo no formato h:mm:ss ou mm:ss.';
     }
@@ -112,7 +113,7 @@ export default function Onboarding() {
 
         <View>
           <Label>Prova ou teste recente (opcional, define seus ritmos)</Label>
-          <Choice options={[[5, '5 km'], [10, '10 km'], [21.1, '21 km'], [42.2, '42 km']]} value={f.recentDist} onChange={v => up({ recentDist: v })} columns={4} />
+          <Choice options={[[5, '5k'], [10, '10k'], [21.1, '21k'], [42.2, '42k']]} value={f.recentDist} onChange={v => up({ recentDist: v })} columns={4} />
           <View style={{ marginTop: 10 }}><Field label="Tempo" value={f.recentTime} onChangeText={v => up({ recentTime: v })} placeholder="ex.: 52:30" /></View>
         </View>
 
@@ -131,7 +132,7 @@ export default function Onboarding() {
       {step === 1 && <View style={{ gap: 20 }}>
         <View><Label>Modalidade</Label><Choice options={[['road', 'Rua'], ['trail', 'Trail']]} value={f.mode} onChange={v => up({ mode: v })} columns={2} /></View>
         {f.mode === 'road' ? (
-          <View><Label>Distância</Label><Choice options={[[5, '5 km'], [10, '10 km'], [21.1, '21 km'], [42.2, '42 km']]} value={f.goalDist} onChange={v => up({ goalDist: v })} columns={4} /></View>
+          <View><Label>Distância</Label><Choice options={[[5, '5k'], [10, '10k'], [21.1, '21k'], [42.2, '42k']]} value={f.goalDist} onChange={v => up({ goalDist: v })} columns={4} /></View>
         ) : (
           <View>
             <FieldRow>
@@ -142,10 +143,8 @@ export default function Onboarding() {
           </View>
         )}
         <Field label="Nome da prova" value={f.raceName} onChangeText={v => up({ raceName: v })} placeholder="ex.: KTR Campos do Jordão" />
-        <FieldRow>
-          <Field label="Data da prova" value={f.raceDateBR} onChangeText={v => up({ raceDateBR: v })} placeholder="DD/MM/AAAA" keyboardType="numbers-and-punctuation" />
-          <Field label="Tempo-alvo" value={f.goalTime} onChangeText={v => up({ goalTime: v })} placeholder="opcional" />
-        </FieldRow>
+        <DateField label="Data da prova" value={f.raceDate} onChange={d => up({ raceDate: d })} min={addDays(today, 14)} />
+        <Field label="Tempo-alvo (opcional)" value={f.goalTime} onChangeText={v => up({ goalTime: v })} placeholder="ex.: 1:55:00" />
       </View>}
 
       {step === 2 && <RoutineFields value={f} trail={f.mode === 'trail'} onChange={v => up({ ...v, trailDays: v.trailDays ?? f.trailDays, treadmill: !!v.treadmill })} />}
