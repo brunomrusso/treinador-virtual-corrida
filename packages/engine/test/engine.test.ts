@@ -377,3 +377,54 @@ test('testes: quem volta de pausa faz o teste inicial na 1ª semana de recupera�
   assert.ok(!p.weeks[0].sessions.some(s => s.test));
   assert.ok(p.weeks[3].sessions.some(s => s.test));
 });
+
+test('provas: B tem mini-polimento antes e recuperação depois; aparece no lugar do treino do dia', async () => {
+  const { saveRace, recoveryDays, addDays: add } = await import('../src/index.ts');
+  const p = createPlan(marathonAdv, TODAY);
+  const date = '2027-02-21'; // domingo
+  const s = saveRace(p, TODAY, { id: 'meia', name: 'Meia de SP', date, mode: 'road', km: 21.1, priority: 'B' });
+  const sessions = all(s);
+  const race = sessions.find(x => x.date === date)!;
+  assert.equal(race.type, 'race');
+  assert.equal(race.raceId, 'meia');
+  assert.equal(race.test, 'race', 'prova de rua pode recalibrar ritmos');
+  assert.equal(sessions.filter(x => x.date === date).length, 1);
+  for (const x of sessions.filter(x => x.date >= add(date, -2) && x.date < date)) assert.notEqual(x.type, 'quality');
+  assert.ok(!sessions.some(x => x.date === add(date, 1)), 'dia seguinte de descanso');
+  const rec = recoveryDays({ km: 21.1, priority: 'B' });
+  for (const x of sessions.filter(x => x.date > add(date, 1) && x.date <= add(date, rec))) assert.equal(x.type, 'easy');
+  assert.match(s.log[0].text, /Prova adicionada/);
+});
+
+test('provas: C entra como treino, sem cortar a semana', async () => {
+  const { saveRace } = await import('../src/index.ts');
+  const p = createPlan(half, TODAY);
+  const date = '2027-01-10';
+  const before = p.weeks.find(w => w.start <= date && w.start >= '2027-01-04')!;
+  const s = saveRace(p, TODAY, { id: 'c1', name: '10K da cidade', date, mode: 'road', km: 10, priority: 'C' });
+  const after = s.weeks.find(w => w.start === before.start)!;
+  assert.ok(after.sessions.some(x => x.type === 'race' && x.date === date));
+  assert.ok(after.planned >= before.planned * 0.5);
+});
+
+test('provas: editar e remover; editar a prova alvo recalcula o plano', async () => {
+  const { saveRace, removeRace } = await import('../src/index.ts');
+  let p = createPlan(half, TODAY);
+  p = saveRace(p, TODAY, { id: 'x', name: 'Trail 21', date: '2027-02-07', mode: 'trail', km: 21, dplus: 900, priority: 'B' });
+  p = saveRace(p, TODAY, { id: 'x', name: 'Trail 21', date: '2027-02-14', mode: 'trail', km: 21, dplus: 900, priority: 'B' });
+  assert.equal(p.races!.length, 1);
+  assert.ok(all(p).some(x => x.raceId === 'x' && x.date === '2027-02-14'));
+  assert.ok(!all(p).some(x => x.raceId === 'x' && x.date === '2027-02-07'));
+  assert.ok(!all(p).find(x => x.raceId === 'x')!.test, 'trail não recalibra ritmo');
+  p = removeRace(p, TODAY, 'x');
+  assert.ok(!all(p).some(x => x.raceId));
+  const moved = updateProfile(p, TODAY, { ...p.profile, goalDist: 42.2, raceDate: '2027-05-30', raceName: 'Maratona' });
+  assert.equal(all(moved).at(-1)!.date, '2027-05-30');
+  assert.equal(all(moved).at(-1)!.km, 42.2);
+});
+
+test('provas: avisos de prova B perto da alvo', async () => {
+  const { raceWarnings } = await import('../src/index.ts');
+  assert.ok(raceWarnings(half, { id: 'a', name: '', date: '2027-04-04', mode: 'road', km: 10, priority: 'B' }).some(w => /polimento/.test(w)));
+  assert.equal(raceWarnings(half, { id: 'a', name: '', date: '2027-02-04', mode: 'road', km: 10, priority: 'B' }).length, 0);
+});

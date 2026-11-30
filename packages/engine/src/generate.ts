@@ -1,8 +1,9 @@
-import type { AthleteProfile, Injury, ISODate, Session, Week } from './types.ts';
+import type { AthleteProfile, Injury, ISODate, Race, Session, Week } from './types.ts';
 import { addDays, diffDays, mondayOf } from './dates.ts';
 import { athleteModel, clamp, half, phaseOf, weekLayout, type AthleteModel } from './model.ts';
 import { easyRun, longRun, qualityWorkout, raceDay, testWorkout, type Workout } from './workouts.ts';
 import { testKindFor } from './zones.ts';
+import { applyRaces } from './races.ts';
 import { defaultTerrain, trailVariants } from './terrain.ts';
 
 const LONG_SHARE: Record<number, number> = { 1: 1, 2: 0.55, 3: 0.4, 4: 0.33, 5: 0.3, 6: 0.28, 7: 0.26 };
@@ -21,6 +22,8 @@ export interface GenerateContext {
   startVolume: number;
   injury?: Injury | null;
   revision: number;
+  /** Provas B/C do ciclo */
+  races?: Race[];
 }
 
 export interface GenerateResult { weeks: Week[]; model: AthleteModel; totalWeeks: number }
@@ -134,5 +137,6 @@ export function generateWeeks(p: AthleteProfile, ctx: GenerateContext): Generate
     const planned = sessions.reduce((a, s) => a + (s.type === 'race' ? 0 : s.km), 0);
     weeks.push({ i, start, phase, target: Math.round(vol), recovery, paused: vol === 0, dplus: Math.round(dTarget), planned: half(planned), sessions });
   }
+  if (ctx.races?.length) applyRaces(p, m, weeks, ctx.races, ctx.from, ctx.revision);
   return { weeks, model: m, totalWeeks: N };
 }

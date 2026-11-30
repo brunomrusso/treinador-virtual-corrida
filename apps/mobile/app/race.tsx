@@ -1,0 +1,109 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { View } from 'react-native';
+import { addDays, parseTime, raceWarnings, type Race } from '@tvc/engine';
+import { brToISO, isoToBR } from '../src/components/RoutineFields';
+import { Btn, Choice, Display, Field, FieldRow, IconBtn, Label, Notice, Row, Screen, T } from '../src/components/ui';
+import { confirmAction } from '../src/lib/notify';
+import { usePlan } from '../src/state/PlanContext';
+import { c } from '../src/theme';
+
+const ROAD = [5, 10, 21.1, 42.2];
+
+/** Adicionar/editar uma prova B/C, ou editar a prova alvo (id = "target"). */
+export default function RaceForm() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { plan, today, changeProfile, saveRace, removeRace } = usePlan();
+  const p = plan?.profile;
+  const isTarget = id === 'target';
+  const existing = plan?.races?.find(r => r.id === id);
+  const init = isTarget && p
+    ? { name: p.raceName ?? '', mode: p.mode, km: String(p.mode === 'trail' ? p.trailKm ?? '' : p.goalDist ?? ''), dplus: String(p.trailDplus ?? ''), dateBR: isoToBR(p.raceDate), goal: p.goalTime ?? '', priority: 'B' as 'B' | 'C' }
+    : existing
+      ? { name: existing.name, mode: existing.mode, km: String(existing.km), dplus: String(existing.dplus ?? ''), dateBR: isoToBR(existing.date), goal: existing.goalTime ?? '', priority: existing.priority }
+      : { name: '', mode: 'road' as const, km: '10', dplus: '', dateBR: '', goal: '', priority: 'B' as 'B' | 'C' };
+  const [f, setF] = useState(init);
+  const [busy, setBusy] = useState(false);
+  const up = (patch: Partial<typeof f>) => setF(prev => ({ ...prev, ...patch }));
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/races'));
+  if (!plan || !p) return null;
+
+  const km = Number(f.km.replace(',', '.'));
+  const date = brToISO(f.dateBR);
+  const roadChoice = f.mode === 'road' && ROAD.includes(km) ? km : -1;
+  const error = !(km > 0) ? 'Informe a distância.'
+    : !date ? 'Data no formato DD/MM/AAAA.'
+    : isTarget && date < addDays(today, 14) ? 'A prova alvo precisa estar a pelo menos 2 semanas.'
+    : !isTarget && date < today ? 'A data já passou.'
+    : !isTarget && date >= p.raceDate ? 'Provas B e C precisam ser antes da prova alvo. Para mudar a prova alvo, edite-a na aba Provas.'
+    : isTarget && f.mode === 'road' && !ROAD.includes(km) ? 'Na rua, a prova alvo precisa ser 5, 10, 21 ou 42 km.'
+    : f.goal && !parseTime(f.goal) ? 'Tempo-alvo no formato h:mm:ss ou mm:ss.' : '';
+  const race: Race | null = !error && date ? {
+    id: existing?.id ?? `p${Date.now().toString(36)}`, name: f.name.trim(), date, mode: f.mode, km,
+    ...(f.mode === 'trail' && Number(f.dplus) > 0 ? { dplus: Number(f.dplus) } : {}), priority: f.priority, ...(f.goal ? { goalTime: f.goal } : {}),
+  } : null;
+  const warns = race && !isTarget ? raceWarnings(p, race) : [];
+  const orphan = isTarget && date ? (plan.races ?? []).filter(r => r.date >= date && r.date >= today) : [];
+
+  async function save() {
+    if (!race || !date) return;
+    setBusy(true);
+    try {
+      if (isTarget) {
+        await changeProfile({
+          ...p!, raceName: race.name || undefined, mode: race.mode, raceDate: date, goalTime: race.goalTime,
+          ...(race.mode === 'road' ? { goalDist: km, trailKm: undefined, trailDplus: undefined } : { trailKm: km, trailDplus: race.dplus ?? 0 }),
+        });
+      } else await saveRace(race);
+      back();
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <Screen footer={<View style={{ gap: 8 }}>
+      {error ? <T size={13} color={c.danger}>{error}</T> : null}
+      <Btn label={busy ? 'Salvando…' : isTarget ? 'Salvar e recalcular o plano' : existing ? 'Salvar alterações' : 'Adicionar ao calendário'} onPress={save} disabled={!!error || busy} />
+    </View>}>
+      <Row><IconBtn icon="back" label="Voltar" onPress={back} /></Row>
+      <View style={{ gap: 6 }}>
+        <Display size={28}>{isTarget ? 'Prova alvo' : existing ? 'Editar prova' : 'Nova prova'}</Display>
+        <T muted>{isTarget ? 'É a prova que define o ciclo. Mudar distância ou data recalcula os treinos daqui para frente.' : 'Uma prova antes da alvo. O plano ajusta os treinos ao redor dela.'}</T>
+      </View>
+
+      <Field label="Nome da prova" value={f.name} onChangeText={v => up({ name: v })} placeholder="ex.: Meia de São Paulo" />
+      <View><Label>Modalidade</Label><Choice options={[['road', 'Rua'], ['trail', 'Trail']]} value={f.mode} onChange={v => up({ mode: v, km: v === 'road' && !ROAD.includes(km) ? '10' : f.km })} columns={2} /></View>
+      {f.mode === 'road' ? (
+        <View>
+          <Label>Distância</Label>
+          <Choice options={[[5, '5 km'], [10, '10 km'], [21.1, '21 km'], [42.2, '42 km'], ...(isTarget ? [] : [[-1, 'Outra'] as [number, string]])]} value={roadChoice} onChange={v => up({ km: v > 0 ? String(v) : '' })} columns={isTarget ? 4 : 5} />
+          {!isTarget && roadChoice === -1 ? <View style={{ marginTop: 10 }}><Field label="Distância" unit="km" value={f.km} onChangeText={v => up({ km: v })} keyboardType="decimal-pad" placeholder="15" /></View> : null}
+        </View>
+      ) : (
+        <FieldRow>
+          <Field label="Distância" unit="km" value={f.km} onChangeText={v => up({ km: v })} keyboardType="decimal-pad" placeholder="21" />
+          <Field label="Altimetria D+" unit="m" value={f.dplus} onChangeText={v => up({ dplus: v })} keyboardType="number-pad" placeholder="900" />
+        </FieldRow>
+      )}
+      <FieldRow>
+        <Field label="Data" value={f.dateBR} onChangeText={v => up({ dateBR: v })} placeholder="DD/MM/AAAA" keyboardType="numbers-and-punctuation" />
+        <Field label="Tempo-alvo" value={f.goal} onChangeText={v => up({ goal: v })} placeholder="opcional" />
+      </FieldRow>
+
+      {!isTarget ? (
+        <View>
+          <Label>Importância</Label>
+          <Choice options={[['B', 'B · importante'], ['C', 'C · de treino']]} value={f.priority} onChange={v => up({ priority: v })} columns={2} />
+          <T muted size={12} style={{ marginTop: 6 }}>{f.priority === 'B'
+            ? 'Você quer ir bem: treinos mais leves nos 2 dias antes, longão da semana encurtado e dias de recuperação depois.'
+            : 'Vale como treino forte: entra no lugar do treino do dia, sem polimento. Ótima para testar ritmo, tênis e nutrição.'}</T>
+        </View>
+      ) : null}
+
+      {warns.map(w => <Notice key={w} tone="warn">{w}</Notice>)}
+      {orphan.length ? <Notice tone="warn">{`Com essa data, ${orphan.length === 1 ? 'a prova' : 'as provas'} ${orphan.map(r => r.name || 'sem nome').join(', ')} ${orphan.length === 1 ? 'fica' : 'ficam'} depois da prova alvo e ${orphan.length === 1 ? 'sai' : 'saem'} do plano.`}</Notice> : null}
+
+      {existing ? <Btn label="Remover prova" kind="ghost" textColor={c.danger}
+        onPress={() => confirmAction('Remover a prova?', 'Os treinos daquela semana voltam ao normal.', 'Remover', async () => { await removeRace(existing.id); back(); })} /> : null}
+    </Screen>
+  );
+}

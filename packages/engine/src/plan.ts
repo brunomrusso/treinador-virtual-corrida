@@ -1,4 +1,4 @@
-import type { AthleteProfile, Feeling, Injury, ISODate, PlanState, Session, Severity, Terrain, TestKind, Week, ZoneSettings } from './types.ts';
+import type { AthleteProfile, Feeling, Injury, ISODate, PlanState, Race, Session, Severity, Terrain, TestKind, Week, ZoneSettings } from './types.ts';
 import { addDays, diffDays, fmtShort, mondayOf, weekEnd } from './dates.ts';
 import { athleteModel, half, planWarnings } from './model.ts';
 import { generateWeeks } from './generate.ts';
@@ -36,7 +36,7 @@ export function regenerate(st: PlanState, today: ISODate, reason?: { kind: 'adap
   }
   if (startVolume) vol = startVolume;
   const revision = st.revision + 1;
-  const { weeks } = generateWeeks(st.profile, { planStart: st.planStart, from: today, startVolume: vol, injury: st.injury, revision });
+  const { weeks } = generateWeeks(st.profile, { planStart: st.planStart, from: today, startVolume: vol, injury: st.injury, revision, races: st.races });
   const merged: Week[] = st.weeks.filter(w => weekEnd(w.start) < today);
   for (const nw of weeks) {
     const old = st.weeks.find(w => w.start === nw.start);
@@ -195,7 +195,21 @@ export function recordTest(st: PlanState, kind: TestKind, input: TestInput, toda
     ? { ...(z ?? { guide: st.profile.mode === 'trail' ? 'rpe' : 'pace' }), hrSource: 'field', lthr: input.avgHr }
     : z;
   const profile: AthleteProfile = { ...st.profile, recentDist: Math.round(input.km * 100) / 100, recentTime: fmtTime(input.minutes), zones };
-  const label = kind === '30min' ? 'Teste de 30 min' : `Teste de ${kind === '5k' ? 5 : 3} km`;
+  const label = kind === '30min' ? 'Teste de 30 min' : kind === 'race' ? `Prova de ${input.km} km` : `Teste de ${kind === '5k' ? 5 : 3} km`;
   const fmt = (v: number) => { const mm = Math.floor(v), ss = Math.round((v - mm) * 60); return `${mm}:${String(ss).padStart(2, '0')}`; };
   return regenerate({ ...st, profile, tests }, today, { kind: 'adapted', text: `${label}: seu ritmo de limiar foi de ${fmt(pv.beforeT)} para ${fmt(pv.afterT)}/km${zones?.lthr && kind === '30min' && input.avgHr ? ` e sua FC de limiar ficou em ${input.avgHr} bpm` : ''}. Ritmos e zonas atualizados nos próximos treinos.` });
+}
+
+/** Adiciona, altera ou remove uma prova B/C e recalcula o plano daqui para frente. */
+export function saveRace(st: PlanState, today: ISODate, race: Race): PlanState {
+  const exists = (st.races ?? []).some(r => r.id === race.id);
+  const races = exists ? (st.races ?? []).map(r => (r.id === race.id ? race : r)) : [...(st.races ?? []), race];
+  return regenerate({ ...st, races }, today, { kind: 'adapted', text: `${exists ? 'Prova atualizada' : 'Prova adicionada'}: ${race.name || 'prova'} em ${fmtShort(race.date)} (${race.priority === 'B' ? 'B, com mini-polimento' : 'C, como treino'}). O plano ao redor foi ajustado.` });
+}
+export function removeRace(st: PlanState, today: ISODate, raceId: string): PlanState {
+  const race = (st.races ?? []).find(r => r.id === raceId);
+  if (!race) return st;
+  const races = (st.races ?? []).filter(r => r.id !== raceId);
+  // a sessão da prova (se ainda pendente) sai na regeneração; se já foi feita, fica no histórico
+  return regenerate({ ...st, races }, today, { kind: 'info', text: `Prova removida: ${race.name || 'prova'} em ${fmtShort(race.date)}. Os treinos daquela semana voltaram ao normal.` });
 }

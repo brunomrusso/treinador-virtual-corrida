@@ -1,11 +1,13 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { addDays, athleteModel, fmtPace, fmtTime, hrZones, parseTime, type AthleteProfile } from '@tvc/engine';
+import { athleteModel, fmtPace, fmtTime, hrZones, type AthleteProfile } from '@tvc/engine';
+
+const pickRoutine = (d: AthleteProfile) => ({ daysPerWeek: d.daysPerWeek, availDays: d.availDays, longDay: d.longDay, release: d.release, trailDays: d.trailDays, treadmill: d.treadmill });
 
 const GUIDE_LABEL = { pace: 'ritmo', hr: 'FC', rpe: 'esforço' } as const;
 const HR_SOURCE = { lab: 'exame', field: 'teste de 30 min', estimate: 'estimativa' } as const;
-import { brToISO, isoToBR, RoutineFields, routineError } from '../../src/components/RoutineFields';
+import { isoToBR, RoutineFields, routineError } from '../../src/components/RoutineFields';
 import { Btn, Card, Display, Field, FieldRow, Label, Notice, Row, Screen, Stat, T } from '../../src/components/ui';
 import { confirmAction, notify } from '../../src/lib/notify';
 import { startStravaConnect } from '../../src/lib/strava';
@@ -18,20 +20,17 @@ export default function Profile() {
   const [syncing, setSyncing] = useState(false);
   const { session, signOut } = useAuth();
   const [draft, setDraft] = useState<AthleteProfile | null>(plan?.profile ?? null);
-  const [dateBR, setDateBR] = useState(plan ? isoToBR(plan.profile.raceDate) : '');
   const [busy, setBusy] = useState(false);
   if (!plan || !draft) return null;
   const m = athleteModel(plan.profile), pc = m.paces;
   const hz = hrZones(plan.profile.zones);
-  const raceDate = brToISO(dateBR);
-  const err = routineError(draft) || (!raceDate ? 'Data no formato DD/MM/AAAA.' : raceDate < addDays(today, 7) ? 'A prova precisa estar pelo menos 1 semana à frente.' : '')
-    || (draft.goalTime && !parseTime(draft.goalTime) ? 'Tempo-alvo no formato h:mm:ss.' : '');
+  const err = routineError(draft);
   const name = String(session?.user.user_metadata?.display_name ?? 'Atleta');
 
   async function save() {
-    if (err || !raceDate) return;
+    if (err) return;
     setBusy(true);
-    try { await changeProfile({ ...draft!, raceDate }); router.navigate('/'); } finally { setBusy(false); }
+    try { await changeProfile({ ...plan!.profile, ...pickRoutine(draft!) }); router.navigate('/'); } finally { setBusy(false); }
   }
   const injActive = plan.injury && plan.injury.returnDate > today;
 
@@ -69,12 +68,9 @@ export default function Profile() {
       </Card>
 
       <Card>
-        <Display size={17}>Rotina e prova</Display>
+        <Display size={17}>Rotina</Display>
         <RoutineFields value={draft} trail={draft.mode === 'trail'} onChange={v => setDraft({ ...draft, ...v })} />
-        <FieldRow>
-          <Field label="Data da prova" value={dateBR} onChangeText={setDateBR} placeholder="DD/MM/AAAA" />
-          <Field label="Tempo-alvo" value={draft.goalTime ?? ''} onChangeText={v => setDraft({ ...draft, goalTime: v || undefined })} placeholder="opcional" />
-        </FieldRow>
+        <T muted size={12}>Para mudar a prova alvo (distância, data, meta) ou incluir outras provas, use a aba Provas.</T>
         {err ? <T size={13} color={c.danger}>{err}</T> : null}
         <Btn label={busy ? 'Salvando…' : 'Salvar e readaptar o plano'} onPress={save} disabled={!!err || busy} />
         <T muted size={12}>Treinos já feitos ficam no histórico; só o que vem pela frente é recalculado.</T>

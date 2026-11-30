@@ -12,7 +12,10 @@ export type Feeling = 'easy' | 'ok' | 'hard';
 export type Guide = 'pace' | 'hr' | 'rpe';
 /** De onde vêm as zonas de FC: exame ergoespirométrico, teste de campo de 30 min ou estimativa por FC máx/repouso */
 export type HrSource = 'lab' | 'field' | 'estimate';
-export type TestKind = '3k' | '5k' | '30min';
+export type TestKind = '3k' | '5k' | '30min' | 'race';
+
+/** Prova no meio do ciclo. B = importante (mini-polimento e recuperação); C = treino (sem polimento). */
+export interface Race { id: string; name: string; date: ISODate; mode: Mode; km: number; dplus?: number; priority: 'B' | 'C'; goalTime?: string }
 
 export interface ZoneSettings {
   guide: Guide;
@@ -92,6 +95,8 @@ export interface Session {
   realAvgHr?: number | null;
   /** Treino que é um teste de avaliação (3 km, 5 km ou 30 min) */
   test?: TestKind | null;
+  /** Prova do calendário (B/C) que este treino representa */
+  raceId?: string | null;
   activityIds?: number[] | null;
   /** Só em planos de trail: terreno escolhido e as versões do treino para cada terreno */
   terrain?: Terrain;
@@ -134,4 +139,6 @@ export interface PlanState {
   warnings: string[];
   /** Histórico de testes de avaliação */
   tests?: TestResult[];
+  /** Provas B/C no ciclo (a prova alvo fica no perfil) */
+  races?: Race[];
 }

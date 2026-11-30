@@ -42,7 +42,7 @@ export default function SessionScreen() {
   const zones = stepZones(plan.profile, s);
   const testInput = !s.test ? null
     : s.test === '30min' ? (Number(testKm.replace(',', '.')) > 2 ? { km: Number(testKm.replace(',', '.')), minutes: 30, avgHr: Number(testHr) > 80 ? Number(testHr) : null } : null)
-    : (parseTime(testTime) ? { km: s.test === '5k' ? 5 : 3, minutes: parseTime(testTime)! } : null);
+    : (parseTime(testTime) ? { km: s.test === 'race' ? s.km : s.test === '5k' ? 5 : 3, minutes: parseTime(testTime)! } : null);
   const preview = testInput ? previewTest(plan.profile, testInput) : null;
   const testRecorded = (plan.tests ?? []).some(t => t.sessionId === s.id);
 
@@ -111,21 +111,21 @@ export default function SessionScreen() {
       {st === 'done' ? <DoneSummary s={s} profile={plan.profile} /> : null}
       {st === 'done' && s.test && mode === 'view' && !testRecorded ? (
         <Notice>
-          <T size={13} color="#C9D0D9">Falta registrar o resultado deste teste para atualizar seus ritmos e zonas.</T>
+          <T size={13} color="#C9D0D9">{s.test === 'race' ? 'Registre seu tempo: uma prova é o melhor teste para atualizar seus ritmos.' : 'Falta registrar o resultado deste teste para atualizar seus ritmos e zonas.'}</T>
           <Btn label="Registrar resultado" kind="secondary" onPress={() => setMode('test')} style={{ minHeight: 44 }} />
         </Notice>
       ) : null}
 
       {mode === 'test' && s.test ? (
         <Card>
-          <Display size={17}>Resultado do teste</Display>
+          <Display size={17}>{s.test === 'race' ? 'Resultado da prova' : 'Resultado do teste'}</Display>
           {s.test === '30min' ? (
             <FieldRow>
               <Field label="Distância em 30 min" unit="km" value={testKm} onChangeText={setTestKm} keyboardType="decimal-pad" placeholder="7.2" />
               <Field label="FC média últimos 20'" unit="bpm" value={testHr} onChangeText={setTestHr} keyboardType="number-pad" placeholder="opcional" />
             </FieldRow>
           ) : (
-            <Field label={`Tempo nos ${s.test === '5k' ? 5 : 3} km`} value={testTime} onChangeText={setTestTime} placeholder="ex.: 12:30" />
+            <Field label={s.test === 'race' ? `Seu tempo na prova (${s.km} km)` : `Tempo nos ${s.test === '5k' ? 5 : 3} km`} value={testTime} onChangeText={setTestTime} placeholder={s.test === 'race' ? 'ex.: 48:30' : 'ex.: 12:30'} />
           )}
           {preview ? (
             <View style={{ gap: 8 }}>

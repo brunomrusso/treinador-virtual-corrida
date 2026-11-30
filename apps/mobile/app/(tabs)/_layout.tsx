@@ -14,6 +14,7 @@ export default function TabsLayout() {
     }}>
       <Tabs.Screen name="index" options={{ title: 'Hoje', tabBarIcon: ({ color }) => <Icon name="clock" size={22} color={color} /> }} />
       <Tabs.Screen name="plan" options={{ title: 'Plano', tabBarIcon: ({ color }) => <Icon name="chart" size={22} color={color} /> }} />
+      <Tabs.Screen name="races" options={{ title: 'Provas', tabBarIcon: ({ color }) => <Icon name="flag" size={22} color={color} /> }} />
       <Tabs.Screen name="profile" options={{ title: 'Perfil', tabBarIcon: ({ color }) => <Icon name="user" size={22} color={color} /> }} />
     </Tabs>
   );

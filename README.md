@@ -34,7 +34,7 @@ Pré-requisitos: Node 22+, conta grátis no [Supabase](https://supabase.com), ap
    cd apps/mobile && npx expo install --fix   # alinha as versões com o SDK atual do Expo
    ```
 2. **Criar o banco**: no Supabase, crie um projeto. Em *SQL Editor*, cole e rode, **em ordem**, cada arquivo de
-   `supabase/migrations/`, em ordem de nome (`20261130000000_init.sql`, `20261130120000_trail_terrain.sql`, `20261130180000_feedback_strava.sql`, `20261130200000_zones_tests.sql`). (Ou, com a CLI: `npx supabase link` e `npx supabase db push`.)
+   `supabase/migrations/`, em ordem de nome (`20261130000000_init.sql`, `20261130120000_trail_terrain.sql`, `20261130180000_feedback_strava.sql`, `20261130200000_zones_tests.sql`, `20261130220000_races.sql`). (Ou, com a CLI: `npx supabase link` e `npx supabase db push`.)
 3. **Login por e-mail**: em *Authentication → Sign In / Providers → Email*, deixe ativo.
    Para testar mais rápido, desative "Confirm email"; reative antes de lançar.
 4. **Variáveis**: copie `apps/mobile/.env.example` para `apps/mobile/.env` e preencha URL e *anon key*
@@ -57,6 +57,14 @@ O arquivo `render.yaml` já tem tudo configurado.
 5. No Supabase, em **Authentication → URL Configuration**, coloque esse endereço como **Site URL**.
 
 Depois disso, todo `git push` na `main` publica uma versão nova sozinho.
+
+## Calendário de provas
+
+- Aba **Provas**: prova alvo (A) editável — nome, rua/trail, distância, D+, data, meta — e provas B/C no ciclo.
+- **B (importante)**: treinos fortes viram leves nos 2 dias antes, longão da semana encurta, dia seguinte livre e
+  ~1 dia leve a cada 5 km-esforço depois.
+- **C (de treino)**: entra no lugar do treino do dia; só a véspera fica leve.
+- Resultado de prova de rua pode recalibrar ritmos (como um teste). Avisos para prova B perto da alvo.
 
 ## Zonas de treino e testes
 
