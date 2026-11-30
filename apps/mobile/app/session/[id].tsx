@@ -1,7 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Text, View } from 'react-native';
-import { addDays, DAY_LONG, DAY_SHORT, estimateMinutes, fmtDuration, freeDaysForMakeup, kmDelta, parseDate, weekday, type Feeling, type Session } from '@tvc/engine';
+import {
+  addDays, DAY_LONG, DAY_SHORT, estimateMinutes, fmtDuration, fmtPace, freeDaysForMakeup, hrCheck, kmDelta, parseDate, parseTime, previewTest, stepZones, targetLabel, weekday,
+  type AthleteProfile, type Feeling, type Session,
+} from '@tvc/engine';
 import { ElevationProfile, IntensityChart } from '../../src/components/Charts';
 import { statusOf } from '../../src/components/SessionRow';
 import { TerrainPicker } from '../../src/components/TerrainPicker';
@@ -13,12 +16,15 @@ import { c, f } from '../../src/theme';
 
 const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const label = (d: string) => `${DAY_SHORT[weekday(d)]} ${parseDate(d).getDate()}`;
-const stepColor = (t: string) => (/aquecimento|desaquecimento|leve|caminhada|trote/i.test(t) && !/×/.test(t) ? c.easy : /×|forte|ritmo|limiar|subida|blocos/i.test(t) ? c.hard : c.mid);
+const ZONE_COLORS = ['#7D8590', c.easy, c.mid, '#FB923C', c.hard];
 
 export default function SessionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { plan, today, setStatus, move, setTerrain } = usePlan();
-  const [mode, setMode] = useState<'view' | 'done' | 'move' | 'makeup'>('view');
+  const { plan, today, setStatus, move, setTerrain, submitTest } = usePlan();
+  const [mode, setMode] = useState<'view' | 'done' | 'move' | 'makeup' | 'test'>('view');
+  const [testTime, setTestTime] = useState('');
+  const [testKm, setTestKm] = useState('');
+  const [testHr, setTestHr] = useState('');
   const [realKm, setRealKm] = useState('');
   const [rpe, setRpe] = useState<number | null>(null);
   const [realMin, setRealMin] = useState('');
@@ -33,6 +39,12 @@ export default function SessionScreen() {
   const d = parseDate(s.date);
   const weekDays = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(week.start, i)).filter(x => x !== s.date && x >= plan.planStart);
   const free = freeDaysForMakeup(plan, s.id, today).filter(x => x !== s.date);
+  const zones = stepZones(plan.profile, s);
+  const testInput = !s.test ? null
+    : s.test === '30min' ? (Number(testKm.replace(',', '.')) > 2 ? { km: Number(testKm.replace(',', '.')), minutes: 30, avgHr: Number(testHr) > 80 ? Number(testHr) : null } : null)
+    : (parseTime(testTime) ? { km: s.test === '5k' ? 5 : 3, minutes: parseTime(testTime)! } : null);
+  const preview = testInput ? previewTest(plan.profile, testInput) : null;
+  const testRecorded = (plan.tests ?? []).some(t => t.sessionId === s.id);
 
   async function doMove(to: string) {
     const warn = await move(s!.id, to);
@@ -49,13 +61,26 @@ export default function SessionScreen() {
       ? <Btn label="Desfazer" kind="secondary" onPress={async () => { await setStatus(s.id, 'pending'); back(); }} />
       : <Row>
           {s.type !== 'race' ? <Btn label="Mudar dia" kind="secondary" onPress={() => setMode('move')} style={{ width: 118 }} /> : null}
-          <Btn label="Marcar como feito" onPress={() => setMode('done')} style={{ flex: 1 }} />
+          <Btn label={s.test ? 'Registrar resultado' : 'Marcar como feito'} onPress={() => setMode(s.test ? 'test' : 'done')} style={{ flex: 1 }} />
         </Row>
   ) : mode === 'done' ? (
     <Btn label="Salvar treino" onPress={async () => {
       await setStatus(s.id, 'done', { realKm: Number(realKm.replace(',', '.')) || s.km, rpe, realMin: Number(realMin) || null, feeling, note: note.trim() || null, source: 'manual' });
       back();
     }} />
+  ) : mode === 'test' ? (
+    !testInput ? <Btn label="Preencha o resultado" disabled onPress={() => {}} />
+      : preview?.worse ? (
+        <View style={{ gap: 8 }}>
+          <Btn label="Foi o dia — não atualizar" onPress={async () => { await submitTest(s.id, s.test!, testInput, false); back(); }} />
+          <Btn label="Atualizar mesmo assim" kind="secondary" onPress={async () => { await submitTest(s.id, s.test!, testInput, true); back(); }} />
+        </View>
+      ) : (
+        <View style={{ gap: 8 }}>
+          <Btn label="Atualizar meus ritmos e zonas" onPress={async () => { await submitTest(s.id, s.test!, testInput, true); back(); }} />
+          <Btn label="Só registrar" kind="ghost" onPress={async () => { await submitTest(s.id, s.test!, testInput, false); back(); }} />
+        </View>
+      )
   ) : <Btn label="Cancelar" kind="secondary" onPress={() => (mode === 'makeup' ? back() : setMode('view'))} />;
 
   return (
@@ -83,7 +108,38 @@ export default function SessionScreen() {
 
       <TerrainPicker session={s} onChange={t => setTerrain(s.id, t)} />
 
-      {st === 'done' ? <DoneSummary s={s} /> : null}
+      {st === 'done' ? <DoneSummary s={s} profile={plan.profile} /> : null}
+      {st === 'done' && s.test && mode === 'view' && !testRecorded ? (
+        <Notice>
+          <T size={13} color="#C9D0D9">Falta registrar o resultado deste teste para atualizar seus ritmos e zonas.</T>
+          <Btn label="Registrar resultado" kind="secondary" onPress={() => setMode('test')} style={{ minHeight: 44 }} />
+        </Notice>
+      ) : null}
+
+      {mode === 'test' && s.test ? (
+        <Card>
+          <Display size={17}>Resultado do teste</Display>
+          {s.test === '30min' ? (
+            <FieldRow>
+              <Field label="Distância em 30 min" unit="km" value={testKm} onChangeText={setTestKm} keyboardType="decimal-pad" placeholder="7.2" />
+              <Field label="FC média últimos 20'" unit="bpm" value={testHr} onChangeText={setTestHr} keyboardType="number-pad" placeholder="opcional" />
+            </FieldRow>
+          ) : (
+            <Field label={`Tempo nos ${s.test === '5k' ? 5 : 3} km`} value={testTime} onChangeText={setTestTime} placeholder="ex.: 12:30" />
+          )}
+          {preview ? (
+            <View style={{ gap: 8 }}>
+              <Row>
+                <Stat label="Limiar hoje" value={`${fmtPace(preview.beforeT)}/km`} />
+                <Stat label="Limiar no teste" value={`${fmtPace(preview.afterT)}/km`} />
+              </Row>
+              {preview.worse
+                ? <Notice tone="warn">O resultado ficou abaixo do seu nível atual. Você estava cansado, doente, dormiu mal ou fez muito calor? Um teste ruim isolado costuma ser o dia, não a sua forma.</Notice>
+                : <T muted size={13}>{preview.changePct > 0.5 ? `Você evoluiu ${preview.changePct.toFixed(1)}%. ` : 'Você manteve o nível. '}Ao atualizar, ritmos{s.test === '30min' && testInput?.avgHr ? ' e zonas de FC' : ''} dos próximos treinos mudam.</T>}
+            </View>
+          ) : null}
+        </Card>
+      ) : null}
 
       {mode === 'makeup' ? (
         <Notice tone="warn">
@@ -118,14 +174,26 @@ export default function SessionScreen() {
       ) : null}
 
       <View>
-        {s.steps.map((x, i) => (
-          <View key={i} style={{ flexDirection: 'row', gap: 12, paddingVertical: 12, borderBottomWidth: i < s.steps.length - 1 ? 1 : 0, borderBottomColor: c.lineSoft }}>
-            <View style={{ width: 26, height: 26, borderRadius: 8, backgroundColor: c.surface, borderWidth: 1, borderColor: stepColor(x), alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ color: stepColor(x), fontFamily: f.semi, fontSize: 13 }}>{i + 1}</Text>
+        {s.steps.map((x, i) => {
+          const z = zones[i];
+          const col = z ? ZONE_COLORS[z - 1] : c.line;
+          return (
+            <View key={i} style={{ flexDirection: 'row', gap: 12, paddingVertical: 12, borderBottomWidth: i < s.steps.length - 1 ? 1 : 0, borderBottomColor: c.lineSoft }}>
+              <View style={{ width: 26, height: 26, borderRadius: 8, backgroundColor: c.surface, borderWidth: 1, borderColor: col, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ color: z ? col : c.muted, fontFamily: f.semi, fontSize: 13 }}>{i + 1}</Text>
+              </View>
+              <View style={{ flex: 1, gap: 6 }}>
+                <T>{x}</T>
+                {z ? (
+                  <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, backgroundColor: c.surface2 }}>
+                    <View style={{ width: 8, height: 8, borderRadius: 2, backgroundColor: col }} />
+                    <Text style={{ color: c.ink, fontFamily: f.medium, fontSize: 12 }}>{targetLabel(plan.profile, z, x)}</Text>
+                  </View>
+                ) : null}
+              </View>
             </View>
-            <T style={{ flex: 1 }}>{x}</T>
-          </View>
-        ))}
+          );
+        })}
       </View>
     </Screen>
   );
@@ -134,7 +202,7 @@ export default function SessionScreen() {
 const FEELING_LABEL: Record<Feeling, string> = { easy: 'Fácil demais', ok: 'Na medida', hard: 'Pesado demais' };
 
 /** Resumo do que foi feito: planejado × feito, sensação, observação e link para o Strava. */
-function DoneSummary({ s }: { s: Session }) {
+function DoneSummary({ s, profile }: { s: Session; profile: AthleteProfile }) {
   const delta = kmDelta(s);
   const deltaText = delta == null || Math.abs(delta) < 0.3 ? 'como planejado' : delta > 0 ? `${delta} km a mais` : `${Math.abs(delta)} km a menos`;
   return (
@@ -147,9 +215,11 @@ function DoneSummary({ s }: { s: Session }) {
         <Stat label="Planejado" value={`${s.km} km`} />
         <Stat label="Feito" value={`${s.realKm ?? s.km} km`} />
         {s.realMin ? <Stat label="Tempo" value={fmtDuration(Number(s.realMin))} /> : null}
+        {s.realAvgHr ? <Stat label="FC média" value={`${s.realAvgHr} bpm`} /> : null}
       </Row>
       <T muted size={13}>{deltaText}{s.realDplus ? ` · ${s.realDplus} m de subida` : ''}{s.feeling ? ` · ${FEELING_LABEL[s.feeling].toLowerCase()}` : ''}{s.rpe ? ` · esforço ${s.rpe}/10` : ''}</T>
       {s.note ? <T size={13}>“{s.note}”</T> : null}
+      {hrCheck(profile, s) ? <Notice tone="warn">{hrCheck(profile, s)!}</Notice> : null}
       {s.activityIds?.length ? (
         <Text accessibilityRole="link" onPress={() => Linking.openURL(stravaActivityUrl(s.activityIds![0]))} style={{ color: '#FC4C02', fontFamily: f.semi, fontSize: 13 }}>Ver no Strava</Text>
       ) : null}

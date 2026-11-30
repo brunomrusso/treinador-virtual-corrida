@@ -1,8 +1,8 @@
 import * as Crypto from 'expo-crypto';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  autoAdapt, createPlan, endInjury, matchActivities, moveSession, registerInjury, setSessionStatus, setSessionTerrain, toISO, updateProfile,
-  type AthleteProfile, type DoneDetails, type PlanState, type Severity, type Terrain,
+  autoAdapt, createPlan, endInjury, matchActivities, moveSession, recordTest, registerInjury, setSessionStatus, setSessionTerrain, toISO, updateProfile,
+  type AthleteProfile, type DoneDetails, type PlanState, type Severity, type Terrain, type TestInput, type TestKind,
 } from '@tvc/engine';
 import { archiveActivePlan, loadActivePlan, recordInjury, savePlan } from '../lib/planRepo';
 import { stravaConnect, stravaDisconnect, stravaStatus, stravaSync, type StravaStatus } from '../lib/strava';
@@ -24,6 +24,7 @@ interface PlanValue {
   injury: (input: { severity: Severity; days: number; area?: string }) => Promise<void>;
   recovered: () => Promise<void>;
   changeProfile: (p: AthleteProfile) => Promise<void>;
+  submitTest: (sessionId: string, kind: TestKind, input: TestInput, apply: boolean) => Promise<void>;
   reset: () => Promise<void>;
   reload: () => Promise<void>;
 }
@@ -125,6 +126,12 @@ export function PlanProvider({ children }: { children: ReactNode }) {
     },
     recovered: async () => { if (plan) await commit(endInjury(plan, today), plan); },
     changeProfile: async p => { if (plan) await commit(updateProfile(plan, today, p), plan); },
+    submitTest: async (sessionId, kind, input, apply) => {
+      if (!plan) return;
+      const already = plan.weeks.flatMap(w => w.sessions).find(x => x.id === sessionId)?.status === 'done';
+      const done = already ? plan : setSessionStatus(plan, sessionId, 'done', { realMin: Math.round(input.minutes), realAvgHr: input.avgHr ?? null, source: 'manual' });
+      await commit(recordTest(done, kind, input, today, apply, sessionId), plan);
+    },
     reset: async () => { await archiveActivePlan(); planId.current = null; setPlan(null); },
   };
   return <PlanCtx.Provider value={value}>{children}</PlanCtx.Provider>;

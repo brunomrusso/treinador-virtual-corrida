@@ -103,6 +103,7 @@ Deno.serve(async req => {
             km: Math.round((a.distance ?? 0) / 100) / 10,
             movingMin: Math.round((a.moving_time ?? 0) / 60),
             elevGain: Math.round(a.total_elevation_gain ?? 0),
+            avgHr: a.has_heartrate && a.average_heartrate ? Math.round(a.average_heartrate) : null,
           });
           if (list.length < 100) break;
         }

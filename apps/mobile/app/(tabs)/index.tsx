@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Text, View } from 'react-native';
 import {
-  currentWeek, DAY_LONG, diffDays, estimateMinutes, fmtDuration, kmDelta, parseDate, PHASES, weekday, weekDoneKm, weekPlannedKm,
+  currentWeek, DAY_LONG, diffDays, estimateMinutes, fmtDuration, kmDelta, parseDate, PHASES, stepZones, targetLabel, weekday, weekDoneKm, weekPlannedKm,
   type Session,
 } from '@tvc/engine';
 import { ElevationProfile, IntensityChart } from '../../src/components/Charts';
@@ -86,6 +86,10 @@ function TodayCard({ s, isToday, today, weekLabel, onDone, onTerrain, plan }: {
 }) {
   const done = statusOf(s, today) === 'done';
   const min = estimateMinutes(plan.profile, s);
+  // Alvo principal do treino: o passo de maior zona (o "coração" do treino)
+  const zs = stepZones(plan.profile, s);
+  const top = zs.reduce<number>((best, z, i) => (z && (best < 0 || z > zs[best]!) ? i : best), -1);
+  const mainTarget = top >= 0 ? targetLabel(plan.profile, zs[top]!, s.steps[top]) : null;
   return (
     <Card style={{ borderRadius: 24, padding: 18, gap: 14 }}>
       <Row style={{ justifyContent: 'space-between' }}>
@@ -95,6 +99,7 @@ function TodayCard({ s, isToday, today, weekLabel, onDone, onTerrain, plan }: {
       <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
         <View style={{ flex: 1, gap: 2 }}>
           <Display size={22}>{s.title}</Display>
+          {mainTarget ? <T size={13} color={c.accent}>{mainTarget}</T> : null}
           {!isToday ? <T muted size={13}>Hoje é dia de descanso</T> : null}
         </View>
         <Text style={{ fontFamily: f.display, fontSize: 54, lineHeight: 56, color: c.ink, letterSpacing: -2 }}>{s.km}<Text style={{ fontSize: 18, color: c.muted, letterSpacing: 0 }}> km</Text></Text>

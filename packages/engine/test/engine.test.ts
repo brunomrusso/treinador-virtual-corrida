@@ -171,18 +171,18 @@ const trailMixed: AthleteProfile = {
 test('trail: treinos têm versões trilha, esteira e rua', async () => {
   const { TERRAINS } = await import('../src/index.ts');
   const p = createPlan(trailMixed, TODAY);
-  const nonRace = all(p).filter(s => s.type !== 'race');
+  const nonRace = all(p).filter(s => s.type !== 'race' && !s.test); // testes são sempre no plano, sem versões
   assert.ok(nonRace.every(s => s.variants && TERRAINS.every(t => s.variants![t]!.steps.length > 0)));
 });
 
 test('trail: terreno padrão segue os dias de trilha e a esteira', () => {
   const p = createPlan(trailMixed, TODAY);
-  for (const s of all(p).filter(s => s.type !== 'race')) {
+  for (const s of all(p).filter(s => s.type !== 'race' && !s.test)) {
     const expected = [5, 6].includes(weekday(s.date)) ? 'trail' : 'treadmill';
     assert.equal(s.terrain, expected, `${s.date} ${s.title}`);
   }
   const noMill = createPlan({ ...trailMixed, treadmill: false }, TODAY);
-  assert.ok(all(noMill).filter(s => s.type !== 'race' && ![5, 6].includes(weekday(s.date))).every(s => s.terrain === 'road'));
+  assert.ok(all(noMill).filter(s => s.type !== 'race' && !s.test && ![5, 6].includes(weekday(s.date))).every(s => s.terrain === 'road'));
 });
 
 test('trail: trocar o terreno do dia troca título, passos e km, e dá para voltar', async () => {
@@ -298,4 +298,75 @@ test('feedback: fazer a mais não acelera o plano', () => {
   const r = autoAdapt(p, '2026-12-08');
   assert.equal(r.state.weeks[1].target, before);
   assert.match(r.state.log[0].text, /a mais/);
+});
+
+const withHr: AthleteProfile = { ...half, zones: { guide: 'hr', hrSource: 'lab', vt1Hr: 150, vt2Hr: 172, maxHr: 188, vt1Kmh: 10.5, vt2Kmh: 13.5 } };
+
+test('zonas de FC: exame, teste de 30 min e estimativa', async () => {
+  const { hrZones } = await import('../src/index.ts');
+  const lab = hrZones(withHr.zones)!;
+  assert.equal(lab[1].max, 150, 'teto da Z2 = 1º limiar');
+  assert.equal(lab[3].max, 172, 'teto da Z4 = 2º limiar');
+  for (let i = 1; i < 5; i++) assert.equal(lab[i].min, lab[i - 1].max + 1, 'zonas contíguas');
+  const field = hrZones({ guide: 'hr', hrSource: 'field', lthr: 170 })!;
+  assert.equal(field[3].max, 170);
+  const est = hrZones({ guide: 'hr', hrSource: 'estimate', maxHr: 190, restHr: 50 })!;
+  assert.equal(est[4].max, 190);
+  assert.equal(hrZones({ guide: 'hr', hrSource: 'lab', vt1Hr: 170, vt2Hr: 150 }), null, 'dados inconsistentes não geram zonas');
+});
+
+test('zonas: exame com velocidades define o ritmo de limiar', async () => {
+  const { athleteModel } = await import('../src/index.ts');
+  assert.ok(Math.abs(athleteModel(withHr).paces.T - 60 / 13.5) < 0.001);
+});
+
+test('zonas: cada passo ganha uma zona e o alvo segue o guia do atleta', async () => {
+  const { stepZones, targetLabel, isShortInterval } = await import('../src/index.ts');
+  const p = createPlan(withHr, TODAY);
+  const q = all(p).find(s => s.type === 'quality' && !s.test && /×/.test(s.steps[1]))!;
+  const z = stepZones(withHr, q);
+  assert.equal(z[0], 2, 'aquecimento');
+  assert.ok(z[1]! >= 4, `principal ${q.steps[1]} → Z${z[1]}`);
+  assert.equal(z[2], 1, 'desaquecimento');
+  const easy = all(p).find(s => s.type === 'easy')!;
+  assert.match(targetLabel(withHr, stepZones(withHr, easy)[0]!, easy.steps[0]), /Z2 · \d+–150 bpm/);
+  assert.ok(isShortInterval('6 × 800 m em 4:20/km'));
+  assert.ok(isShortInterval("8 × 1' forte"));
+  assert.ok(!isShortInterval("3 × 8' em 4:45/km"));
+  assert.match(targetLabel(withHr, 5, '6 × 800 m em 4:20/km'), /pelo ritmo/);
+});
+
+test('testes: agendados em semanas de recuperação, nunca no polimento', () => {
+  const p = createPlan(marathonAdv, TODAY);
+  const tests = p.weeks.filter(w => w.sessions.some(s => s.test));
+  assert.ok(tests.length >= 1);
+  for (const w of tests) { assert.ok(w.recovery || w.i === 0); assert.notEqual(w.phase, 3); }
+  const noRace = createPlan({ ...half, recentTime: undefined, recentDist: undefined }, TODAY);
+  assert.ok(noRace.weeks[0].sessions.some(s => s.test), 'sem prova recente: teste na 1ª semana');
+});
+
+test('testes: resultado melhor atualiza ritmos; pior não muda nada sem confirmação', async () => {
+  const { previewTest, recordTest, athleteModel } = await import('../src/index.ts');
+  const p = createPlan(half, TODAY); // 10 km em 50:00
+  const better = previewTest(half, { km: 7.2, minutes: 30, avgHr: 168 });
+  assert.ok(better.afterT < better.beforeT && !better.worse);
+  const s2 = recordTest(p, '30min', { km: 7.2, minutes: 30, avgHr: 168 }, '2026-12-20', true);
+  assert.ok(athleteModel(s2.profile).paces.T < athleteModel(half).paces.T);
+  assert.equal(s2.profile.zones?.lthr, 168);
+  assert.equal(s2.tests!.length, 1);
+  const worse = previewTest(half, { km: 2.5, minutes: 15 });
+  assert.ok(worse.worse);
+  const s3 = recordTest(p, '3k', { km: 2.5, minutes: 15 }, '2026-12-20', false);
+  assert.deepEqual(s3.profile, p.profile);
+  assert.equal(s3.tests![0].applied, false);
+});
+
+test('FC: treino leve com FC média acima da Z2 gera alerta', async () => {
+  const { hrCheck, matchActivities } = await import('../src/index.ts');
+  const p = createPlan(withHr, TODAY);
+  const easy = all(p).find(s => s.type === 'easy')!;
+  const r = matchActivities(p, [{ id: 77, date: easy.date, sportType: 'Run', km: easy.km, movingMin: 50, elevGain: 0, avgHr: 162 }], '2026-12-31');
+  const done = r.state.weeks.flatMap(w => w.sessions).find(s => s.id === easy.id)!;
+  assert.equal(done.realAvgHr, 162);
+  assert.match(hrCheck(withHr, done)!, /acima da Z2/);
 });

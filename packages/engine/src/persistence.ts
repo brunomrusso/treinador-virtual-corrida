@@ -1,9 +1,9 @@
-import type { AthleteProfile, Injury, PlanEvent, PlanState, Session, Terrain, Week } from './types.ts';
+import type { AthleteProfile, Injury, PlanEvent, PlanState, Session, Terrain, TestResult, Week } from './types.ts';
 
 /** Formato das linhas no banco (Supabase/Postgres). */
 export interface PlanRow {
   id: string; status?: string; athlete_profile: AthleteProfile; plan_start: string; revision: number;
-  evaluated: string[]; injury: Injury | null; warnings: string[];
+  evaluated: string[]; injury: Injury | null; warnings: string[]; tests?: TestResult[] | null;
 }
 export interface WeekRow { idx: number; start_date: string; phase: number; target_km: number; planned_km: number; dplus: number; recovery: boolean; paused: boolean }
 export interface SessionRow {
@@ -11,20 +11,20 @@ export interface SessionRow {
   steps: string[]; status: Session['status']; real_km: number | null; rpe: number | null; moved: boolean;
   terrain?: Terrain | null; variants?: Session['variants'] | null;
   real_min?: number | null; real_dplus?: number | null; feeling?: Session['feeling']; note?: string | null;
-  source?: Session['source']; activity_ids?: number[] | null;
+  source?: Session['source']; activity_ids?: number[] | null; real_avg_hr?: number | null; test?: Session['test'];
 }
 export interface EventRow { date: string; kind: PlanEvent['kind']; text: string; seq?: number }
 
 /** Estado do motor → payload da função save_plan_state. */
 export function toRows(planId: string, st: PlanState) {
-  const plan: PlanRow = { id: planId, athlete_profile: st.profile, plan_start: st.planStart, revision: st.revision, evaluated: st.evaluated, injury: st.injury, warnings: st.warnings };
+  const plan: PlanRow = { id: planId, athlete_profile: st.profile, plan_start: st.planStart, revision: st.revision, evaluated: st.evaluated, injury: st.injury, warnings: st.warnings, tests: st.tests ?? [] };
   const weeks: WeekRow[] = st.weeks.map(w => ({ idx: w.i, start_date: w.start, phase: w.phase, target_km: w.target, planned_km: w.planned, dplus: w.dplus, recovery: w.recovery, paused: w.paused }));
   const sessions: SessionRow[] = st.weeks.flatMap(w => w.sessions.map(s => ({
     id: s.id, date: s.date, type: s.type, hard: s.hard, title: s.title, km: s.km, dplus: s.dplus, steps: s.steps,
     status: s.status, real_km: s.realKm ?? null, rpe: s.rpe ?? null, moved: !!s.moved,
     terrain: s.terrain ?? null, variants: s.variants ?? null,
     real_min: s.realMin ?? null, real_dplus: s.realDplus ?? null, feeling: s.feeling ?? null, note: s.note ?? null,
-    source: s.source ?? null, activity_ids: s.activityIds ?? null,
+    source: s.source ?? null, activity_ids: s.activityIds ?? null, real_avg_hr: s.realAvgHr ?? null, test: s.test ?? null,
   })));
   const events: EventRow[] = st.log.map(e => ({ date: e.date, kind: e.kind, text: e.text }));
   return { p_plan: plan, p_weeks: weeks, p_sessions: sessions, p_events: events };
@@ -41,12 +41,13 @@ export function fromRows(plan: PlanRow, weeks: WeekRow[], sessions: SessionRow[]
     if (!w) continue;
     w.sessions.push({ id: s.id, date: s.date, type: s.type, hard: s.hard, title: s.title, km: Number(s.km), dplus: s.dplus, steps: s.steps, status: s.status, realKm: s.real_km == null ? null : Number(s.real_km), rpe: s.rpe, moved: s.moved, ...(s.terrain ? { terrain: s.terrain } : {}), ...(s.variants ? { variants: s.variants } : {}),
       realMin: s.real_min == null ? null : Number(s.real_min), realDplus: s.real_dplus ?? null, feeling: s.feeling ?? null, note: s.note ?? null,
-      source: s.source ?? null, activityIds: s.activity_ids ? s.activity_ids.map(Number) : null });
+      source: s.source ?? null, activityIds: s.activity_ids ? s.activity_ids.map(Number) : null,
+      realAvgHr: s.real_avg_hr ?? null, ...(s.test ? { test: s.test } : {}) });
   }
   return {
     profile: plan.athlete_profile, planStart: plan.plan_start, revision: plan.revision, weeks: ws,
     log: [...events].sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0)).map(e => ({ date: e.date, kind: e.kind, text: e.text })),
-    evaluated: plan.evaluated ?? [], injury: plan.injury, warnings: plan.warnings ?? [],
+    evaluated: plan.evaluated ?? [], injury: plan.injury, warnings: plan.warnings ?? [], tests: plan.tests ?? [],
   };
 }
 

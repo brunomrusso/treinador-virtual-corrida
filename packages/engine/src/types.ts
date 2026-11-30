@@ -8,6 +8,24 @@ export type Severity = 'leve' | 'moderada' | 'grave';
 export type Terrain = 'trail' | 'treadmill' | 'road';
 /** Como o atleta sentiu o treino */
 export type Feeling = 'easy' | 'ok' | 'hard';
+/** Por onde o atleta prefere se guiar nos treinos */
+export type Guide = 'pace' | 'hr' | 'rpe';
+/** De onde vêm as zonas de FC: exame ergoespirométrico, teste de campo de 30 min ou estimativa por FC máx/repouso */
+export type HrSource = 'lab' | 'field' | 'estimate';
+export type TestKind = '3k' | '5k' | '30min';
+
+export interface ZoneSettings {
+  guide: Guide;
+  hrSource?: HrSource;
+  /** Exame: FC e velocidade (km/h) do 1º e do 2º limiar ventilatório */
+  vt1Hr?: number; vt2Hr?: number; vt1Kmh?: number; vt2Kmh?: number;
+  /** Teste de 30 min: FC média dos últimos 20 min (≈ FC de limiar) */
+  lthr?: number;
+  /** Estimativa (e teto da Z5 nos outros métodos) */
+  maxHr?: number; restHr?: number;
+}
+
+export interface TestResult { date: ISODate; sessionId?: string; kind: TestKind; km: number; minutes: number; avgHr?: number | null; vdot: number; applied: boolean }
 /** Data local no formato YYYY-MM-DD */
 export type ISODate = string;
 
@@ -46,6 +64,8 @@ export interface AthleteProfile {
   trailDays?: number[];
   /** Trail: tem esteira disponível? Define a alternativa padrão nos dias sem trilha. */
   treadmill?: boolean;
+  /** Zonas de treino e preferência de guia (ritmo, FC ou esforço) */
+  zones?: ZoneSettings;
 }
 
 export interface SessionVariant { title: string; km: number; dplus: number; steps: string[] }
@@ -69,6 +89,9 @@ export interface Session {
   feeling?: Feeling | null;
   note?: string | null;
   source?: 'manual' | 'strava' | null;
+  realAvgHr?: number | null;
+  /** Treino que é um teste de avaliação (3 km, 5 km ou 30 min) */
+  test?: TestKind | null;
   activityIds?: number[] | null;
   /** Só em planos de trail: terreno escolhido e as versões do treino para cada terreno */
   terrain?: Terrain;
@@ -109,4 +132,6 @@ export interface PlanState {
   evaluated: ISODate[];
   injury: Injury | null;
   warnings: string[];
+  /** Histórico de testes de avaliação */
+  tests?: TestResult[];
 }

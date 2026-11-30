@@ -1,7 +1,9 @@
-import type { AthleteProfile, Feeling, Injury, ISODate, PlanState, Session, Severity, Terrain, Week } from './types.ts';
+import type { AthleteProfile, Feeling, Injury, ISODate, PlanState, Session, Severity, Terrain, TestKind, Week, ZoneSettings } from './types.ts';
 import { addDays, diffDays, fmtShort, mondayOf, weekEnd } from './dates.ts';
 import { athleteModel, half, planWarnings } from './model.ts';
 import { generateWeeks } from './generate.ts';
+import { hrCheck } from './zones.ts';
+import { paceAt, vdotFrom, fmtTime } from './pace.ts';
 
 export const weekPlannedKm = (w: Week) => w.sessions.reduce((a, s) => a + (s.type === 'race' ? 0 : s.km), 0);
 export const weekDoneKm = (w: Week) => w.sessions.reduce((a, s) => a + (s.status === 'done' && s.type !== 'race' ? (Number(s.realKm) || s.km) : 0), 0);
@@ -77,6 +79,8 @@ export function autoAdapt(st: PlanState, today: ISODate): { state: PlanState; ad
     s = regenerate(s, today, { kind: 'adapted', text: `Semana de ${fmtShort(w.start)}: ${heavy} treinos pesaram mais do que deviam. A próxima semana repete o volume desta (${Math.round(w.target)} km) em vez de subir. Durma bem e mantenha as rodagens realmente leves.` }, Math.max(8, w.target));
     return { state: s, adapted: true };
   }
+  const hot = doneS.filter(x => hrCheck(s.profile, x)).length;
+  if (hot >= 2) s.log = [{ date: today, kind: 'info', text: `Semana de ${fmtShort(w.start)}: em ${hot} treinos leves sua FC média passou da Z2. Leve é leve: diminua o ritmo, mesmo que pareça devagar demais. É isso que constrói a base sem acumular cansaço.` }, ...s.log];
   if (pct > 1.2) s.log = [{ date: today, kind: 'info', text: `Semana de ${fmtShort(w.start)}: você correu ${Math.round((pct - 1) * 100)}% a mais que o planejado. O plano não acelera por isso: subir volume rápido demais é a principal causa de lesão. Prefira cumprir o previsto.` }, ...s.log];
   else if (light >= 2 && heavy === 0) s.log = [{ date: today, kind: 'info', text: 'Os treinos estão parecendo fáceis. Se continuar assim, faça um teste (5 ou 10 km forte) e atualize o tempo no cadastro para recalibrar seus ritmos.' }, ...s.log];
   if (w.sessions.some(x => x.type === 'long' && x.status !== 'done'))
@@ -107,14 +111,14 @@ export function moveSession(st: PlanState, id: string, toDate: ISODate): MoveRes
   return { state: { ...st, weeks }, warning };
 }
 
-export interface DoneDetails { realKm?: number | null; rpe?: number | null; realMin?: number | null; realDplus?: number | null; feeling?: Feeling | null; note?: string | null; source?: 'manual' | 'strava'; activityIds?: number[] | null }
+export interface DoneDetails { realKm?: number | null; rpe?: number | null; realMin?: number | null; realDplus?: number | null; realAvgHr?: number | null; feeling?: Feeling | null; note?: string | null; source?: 'manual' | 'strava'; activityIds?: number[] | null }
 
 /** Marca o status de um treino. Ao marcar como feito, guarda o que foi realizado; ao desfazer, limpa. */
 export function setSessionStatus(st: PlanState, id: string, status: 'pending' | 'done' | 'skipped', extra: DoneDetails = {}): PlanState {
   return { ...st, weeks: st.weeks.map(w => ({ ...w, sessions: w.sessions.map(s => {
     if (s.id !== id) return s;
-    if (status !== 'done') return { ...s, status, realKm: null, rpe: null, realMin: null, realDplus: null, feeling: null, note: null, source: null, activityIds: null };
-    return { ...s, status, realKm: extra.realKm ?? s.km, rpe: extra.rpe ?? null, realMin: extra.realMin ?? null, realDplus: extra.realDplus ?? null,
+    if (status !== 'done') return { ...s, status, realKm: null, rpe: null, realMin: null, realDplus: null, realAvgHr: null, feeling: null, note: null, source: null, activityIds: null };
+    return { ...s, status, realKm: extra.realKm ?? s.km, rpe: extra.rpe ?? null, realMin: extra.realMin ?? null, realDplus: extra.realDplus ?? null, realAvgHr: extra.realAvgHr ?? s.realAvgHr ?? null,
       feeling: extra.feeling ?? null, note: extra.note ?? null, source: extra.source ?? 'manual', activityIds: extra.activityIds ?? null };
   }) })) };
 }
@@ -165,4 +169,33 @@ export function setSessionTerrain(st: PlanState, id: string, terrain: Terrain): 
     if (s.id !== id || !s.variants?.[terrain]) return s;
     return { ...s, ...s.variants[terrain]!, terrain };
   }) })) };
+}
+
+export interface TestInput { km: number; minutes: number; avgHr?: number | null }
+export interface TestPreview { beforeVdot: number; afterVdot: number; beforeT: number; afterT: number; changePct: number; worse: boolean }
+
+/** Compara o resultado do teste com o nível atual: limiar antes × depois. Não muda nada. */
+export function previewTest(p: AthleteProfile, input: TestInput): TestPreview {
+  const before = athleteModel(p);
+  const afterVdot = Math.max(22, Math.min(80, vdotFrom(input.km, input.minutes)));
+  const changePct = (afterVdot / before.vdot - 1) * 100;
+  return { beforeVdot: before.vdot, afterVdot, beforeT: before.paces.T, afterT: paceAt(afterVdot, 0.88), changePct, worse: changePct < -2 };
+}
+
+/**
+ * Registra o teste no histórico. Com `apply`, atualiza o nível do atleta (prova de referência e, no teste
+ * de 30 min com FC, a FC de limiar) e recalcula os treinos daqui para frente.
+ */
+export function recordTest(st: PlanState, kind: TestKind, input: TestInput, today: ISODate, apply: boolean, sessionId?: string): PlanState {
+  const pv = previewTest(st.profile, input);
+  const tests = [...(st.tests ?? []), { date: today, ...(sessionId ? { sessionId } : {}), kind, km: input.km, minutes: input.minutes, avgHr: input.avgHr ?? null, vdot: Math.round(pv.afterVdot * 10) / 10, applied: apply }];
+  if (!apply) return { ...st, tests };
+  const z: ZoneSettings | undefined = st.profile.zones;
+  const zones: ZoneSettings | undefined = kind === '30min' && input.avgHr && z?.hrSource !== 'lab'
+    ? { ...(z ?? { guide: st.profile.mode === 'trail' ? 'rpe' : 'pace' }), hrSource: 'field', lthr: input.avgHr }
+    : z;
+  const profile: AthleteProfile = { ...st.profile, recentDist: Math.round(input.km * 100) / 100, recentTime: fmtTime(input.minutes), zones };
+  const label = kind === '30min' ? 'Teste de 30 min' : `Teste de ${kind === '5k' ? 5 : 3} km`;
+  const fmt = (v: number) => { const mm = Math.floor(v), ss = Math.round((v - mm) * 60); return `${mm}:${String(ss).padStart(2, '0')}`; };
+  return regenerate({ ...st, profile, tests }, today, { kind: 'adapted', text: `${label}: seu ritmo de limiar foi de ${fmt(pv.beforeT)} para ${fmt(pv.afterT)}/km${zones?.lthr && kind === '30min' && input.avgHr ? ` e sua FC de limiar ficou em ${input.avgHr} bpm` : ''}. Ritmos e zonas atualizados nos próximos treinos.` });
 }

@@ -11,6 +11,7 @@ export interface Activity {
   km: number;
   movingMin: number;
   elevGain: number;       // m
+  avgHr?: number | null;  // FC média (bpm), se o relógio mediu
 }
 
 export const RUN_TYPES = ['Run', 'TrailRun', 'VirtualRun'];
@@ -45,6 +46,7 @@ export function matchActivities(st: PlanState, activities: Activity[], today: IS
       realKm: km,
       realMin: Math.round(acts.reduce((x, a) => x + a.movingMin, 0)),
       realDplus: Math.round(acts.reduce((x, a) => x + a.elevGain, 0)),
+      realAvgHr: (() => { const w = acts.filter(a => a.avgHr); const t = w.reduce((x, a) => x + a.movingMin, 0); return t ? Math.round(w.reduce((x, a) => x + a.avgHr! * a.movingMin, 0) / t) : null; })(),
       source: 'strava', activityIds: acts.map(a => a.id),
     });
     matched.push({ sessionId: target.id, activityIds: acts.map(a => a.id) });

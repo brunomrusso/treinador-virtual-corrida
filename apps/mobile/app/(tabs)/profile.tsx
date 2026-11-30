@@ -1,9 +1,12 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { addDays, athleteModel, fmtPace, parseTime, type AthleteProfile } from '@tvc/engine';
+import { addDays, athleteModel, fmtPace, fmtTime, hrZones, parseTime, type AthleteProfile } from '@tvc/engine';
+
+const GUIDE_LABEL = { pace: 'ritmo', hr: 'FC', rpe: 'esforço' } as const;
+const HR_SOURCE = { lab: 'exame', field: 'teste de 30 min', estimate: 'estimativa' } as const;
 import { brToISO, isoToBR, RoutineFields, routineError } from '../../src/components/RoutineFields';
-import { Btn, Card, Display, Field, FieldRow, Notice, Row, Screen, Stat, T } from '../../src/components/ui';
+import { Btn, Card, Display, Field, FieldRow, Label, Notice, Row, Screen, Stat, T } from '../../src/components/ui';
 import { confirmAction, notify } from '../../src/lib/notify';
 import { startStravaConnect } from '../../src/lib/strava';
 import { useAuth } from '../../src/state/AuthContext';
@@ -19,6 +22,7 @@ export default function Profile() {
   const [busy, setBusy] = useState(false);
   if (!plan || !draft) return null;
   const m = athleteModel(plan.profile), pc = m.paces;
+  const hz = hrZones(plan.profile.zones);
   const raceDate = brToISO(dateBR);
   const err = routineError(draft) || (!raceDate ? 'Data no formato DD/MM/AAAA.' : raceDate < addDays(today, 7) ? 'A prova precisa estar pelo menos 1 semana à frente.' : '')
     || (draft.goalTime && !parseTime(draft.goalTime) ? 'Tempo-alvo no formato h:mm:ss.' : '');
@@ -45,12 +49,23 @@ export default function Profile() {
 
       <Card>
         <Row style={{ justifyContent: 'space-between' }}>
-          <Display size={17}>Seus ritmos</Display>
-          <T muted size={12}>VDOT {m.vdot.toFixed(1)}</T>
+          <Display size={17}>Zonas de treino</Display>
+          <T muted size={12}>guia: {GUIDE_LABEL[plan.profile.zones?.guide ?? (m.trail ? 'rpe' : 'pace')]}</T>
         </Row>
-        <Row><Stat label="Leve" value={`${fmtPace(pc.E[0])}–${fmtPace(pc.E[1])}`} /><Stat label="Limiar" value={fmtPace(pc.T)} /></Row>
-        <Row><Stat label="Intervalado" value={fmtPace(pc.I)} /><Stat label="Ritmo de prova" value={fmtPace(pc.P)} /></Row>
-        {m.trail ? <T muted size={12}>No trail, guie-se pelo esforço (RPE); os ritmos valem para trechos planos.</T> : null}
+        <Row><Stat label="Z2 · leve" value={hz ? `${hz[1].min}–${hz[1].max}` : `${fmtPace(pc.E[0])}–${fmtPace(pc.E[1])}`} /><Stat label="Z4 · limiar" value={hz ? `${hz[3].min}–${hz[3].max}` : fmtPace(pc.T)} /></Row>
+        <T muted size={12}>{hz ? `FC em bpm (${HR_SOURCE[plan.profile.zones!.hrSource!]}). Limiar em ritmo: ${fmtPace(pc.T)}/km.` : 'Ritmos em min/km. Cadastre sua FC para treinar também por frequência cardíaca.'}</T>
+        <Btn label="Configurar zonas" kind="secondary" onPress={() => router.push('/zones')} />
+        {plan.tests?.length ? (
+          <View style={{ gap: 6 }}>
+            <Label>Evolução nos testes</Label>
+            {plan.tests.slice().reverse().slice(0, 5).map((t, i) => (
+              <Row key={i} style={{ justifyContent: 'space-between' }}>
+                <T size={13}>{isoToBR(t.date)} · {t.kind === '30min' ? `30 min: ${t.km} km` : `${t.kind === '5k' ? 5 : 3} km em ${fmtTime(t.minutes)}`}</T>
+                <T muted size={13}>VDOT {t.vdot}{t.applied ? '' : ' · não aplicado'}</T>
+              </Row>
+            ))}
+          </View>
+        ) : null}
       </Card>
 
       <Card>

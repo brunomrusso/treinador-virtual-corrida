@@ -34,7 +34,7 @@ Pré-requisitos: Node 22+, conta grátis no [Supabase](https://supabase.com), ap
    cd apps/mobile && npx expo install --fix   # alinha as versões com o SDK atual do Expo
    ```
 2. **Criar o banco**: no Supabase, crie um projeto. Em *SQL Editor*, cole e rode, **em ordem**, cada arquivo de
-   `supabase/migrations/`, em ordem de nome (`20261130000000_init.sql`, `20261130120000_trail_terrain.sql`, `20261130180000_feedback_strava.sql`). (Ou, com a CLI: `npx supabase link` e `npx supabase db push`.)
+   `supabase/migrations/`, em ordem de nome (`20261130000000_init.sql`, `20261130120000_trail_terrain.sql`, `20261130180000_feedback_strava.sql`, `20261130200000_zones_tests.sql`). (Ou, com a CLI: `npx supabase link` e `npx supabase db push`.)
 3. **Login por e-mail**: em *Authentication → Sign In / Providers → Email*, deixe ativo.
    Para testar mais rápido, desative "Confirm email"; reative antes de lançar.
 4. **Variáveis**: copie `apps/mobile/.env.example` para `apps/mobile/.env` e preencha URL e *anon key*
@@ -57,6 +57,15 @@ O arquivo `render.yaml` já tem tudo configurado.
 5. No Supabase, em **Authentication → URL Configuration**, coloque esse endereço como **Site URL**.
 
 Depois disso, todo `git push` na `main` publica uma versão nova sozinho.
+
+## Zonas de treino e testes
+
+- O atleta escolhe se guiar por **ritmo, FC ou esforço** (Perfil → Configurar zonas). Cada passo do treino mostra a zona (Z1–Z5) e o alvo.
+- **FC**: por exame ergoespirométrico (FC e velocidade dos dois limiares), teste de 30 min (FC média dos últimos 20 min) ou estimativa (FC máx/repouso).
+- **Ritmo**: VDOT a partir de um teste (3 km, 5 km, 30 min) ou prova; o exame, se tiver velocidades, define leve e limiar.
+- Tiros curtos (até 3 min / 1.000 m) são sempre guiados por ritmo/esforço: a FC demora a responder.
+- **Testes** são agendados nas semanas de recuperação (a cada 8 semanas; na 1ª, se não houver prova recente). O resultado mostra limiar antes × depois; resultado pior pede confirmação antes de mudar qualquer coisa.
+- Com o Strava, a FC média de cada corrida é importada; treino leve acima da Z2 gera alerta.
 
 ## Conectar o Strava
 

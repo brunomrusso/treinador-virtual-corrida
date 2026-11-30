@@ -40,6 +40,12 @@ export function athleteModel(p: AthleteProfile): AthleteModel {
   const goalMin = parseTime(p.goalTime);
   const P = (goalMin || predicted) / (trail ? effortKm : raceKm);
   const paces: Paces = { E: [paceAt(vdot, 0.74), paceAt(vdot, 0.65)], M: paceAt(vdot, 0.82), T: paceAt(vdot, 0.88), I: paceAt(vdot, 0.975), R: paceAt(vdot, 1.05), P };
+  // Exame ergoespirométrico com velocidades dos limiares: elas mandam no ritmo leve (1º limiar) e no limiar (2º)
+  const z = p.zones;
+  if (z?.hrSource === 'lab') {
+    if (Number(z.vt1Kmh) > 4) { const v1 = 60 / Number(z.vt1Kmh); paces.E = [v1 * 1.02, v1 * 1.15]; }
+    if (Number(z.vt2Kmh) > 4) paces.T = 60 / Number(z.vt2Kmh);
+  }
   let peak = PEAK[ref][LV[p.level]];
   if (trail && raceKm > 50) peak = [55, 75, 95][LV[p.level]];
   const years = Number(p.years) || 0, past = Number(p.pastWeeklyKm) || 0, now = Number(p.weeklyKm) || 0;

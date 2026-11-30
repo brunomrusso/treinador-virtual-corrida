@@ -1,7 +1,8 @@
 import type { AthleteProfile, Injury, ISODate, Session, Week } from './types.ts';
 import { addDays, diffDays, mondayOf } from './dates.ts';
 import { athleteModel, clamp, half, phaseOf, weekLayout, type AthleteModel } from './model.ts';
-import { easyRun, longRun, qualityWorkout, raceDay, type Workout } from './workouts.ts';
+import { easyRun, longRun, qualityWorkout, raceDay, testWorkout, type Workout } from './workouts.ts';
+import { testKindFor } from './zones.ts';
 import { defaultTerrain, trailVariants } from './terrain.ts';
 
 const LONG_SHARE: Record<number, number> = { 1: 1, 2: 0.55, 3: 0.4, 4: 0.33, 5: 0.3, 6: 0.28, 7: 0.26 };
@@ -75,7 +76,7 @@ export function generateWeeks(p: AthleteProfile, ctx: GenerateContext): Generate
     const mk = (date: ISODate, type: Session['type'], w: Workout, hard: boolean, dplus: number): Session => {
       const base: Session = {
         id: `r${ctx.revision}-${date}-${type}`, date, type, hard, title: w.title, km: w.km,
-        dplus: w.dplus ?? dplus, steps: w.steps, status: 'pending',
+        dplus: w.dplus ?? dplus, steps: w.steps, status: 'pending', ...(w.test ? { test: w.test } : {}),
       };
       if (!m.trail || !w.kind) return base;
       // Trail: guarda as versões trilha/esteira/rua e começa pelo terreno disponível naquele dia
@@ -90,8 +91,13 @@ export function generateWeeks(p: AthleteProfile, ctx: GenerateContext): Generate
       if (recovery) longKm = half(longKm * 0.8);
       let used = longKm, rot = 0;
       const qs = new Map<number, Workout>();
+      // Teste de avaliação: na semana de recuperação a cada 8 semanas (descansado) e, sem prova recente, na 1ª semana
+      const testWeek = phase < 3 && i < N - taper - 1 && ((recovery && i % 8 === 7) || (i === 0 && k === 0 && !p.recentTime && p.level !== 'ini' && N > 8));
+      let testPlaced = false;
       for (const s of slots) if (s.role === 'q' && !skipQ) {
-        const w = qualityWorkout(p, m, phase, i + rot++, (vol - longKm) / Math.max(1, n - 1), softQ || recovery);
+        const w = testWeek && !testPlaced ? testWorkout(p, m, testKindFor(p))
+          : qualityWorkout(p, m, phase, i + rot++, (vol - longKm) / Math.max(1, n - 1), softQ || recovery);
+        if (w.test) testPlaced = true;
         qs.set(s.d, w); used += w.km;
       }
       const qMax = Math.max(0, ...[...qs.values()].map(w => w.km));

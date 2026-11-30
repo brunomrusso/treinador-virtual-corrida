@@ -1,10 +1,10 @@
-import type { AthleteProfile } from './types.ts';
+import type { AthleteProfile, TestKind } from './types.ts';
 import type { AthleteModel } from './model.ts';
 import { half } from './model.ts';
 import { fmtPace, fmtTime } from './pace.ts';
 import { trailVariants, type TrailKind } from './terrain.ts';
 
-export interface Workout { title: string; km: number; steps: string[]; dplus?: number; kind?: TrailKind; wu?: number; cd?: number; runWalk?: boolean }
+export interface Workout { title: string; km: number; steps: string[]; dplus?: number; kind?: TrailKind; wu?: number; cd?: number; runWalk?: boolean; test?: TestKind }
 type Item = [title: string, mainKm: number, main: string, kind?: TrailKind];
 
 const easyRange = (m: AthleteModel) => `${fmtPace(m.paces.E[0])}–${fmtPace(m.paces.E[1])}`;
@@ -77,4 +77,24 @@ export function raceDay(p: AthleteProfile, m: AthleteModel): Workout {
     `${m.raceKm} km${m.dplus ? ` · ${m.dplus} m D+` : ''} — ${goal}`,
     m.trail ? 'Largue contido: as primeiras subidas definem a prova. Coma desde a 1ª hora.' : `Ritmo-alvo: ${fmtPace(m.paces.P)}/km. Primeiro km um pouco mais lento.`,
     'Nada de novo no dia: tênis, roupa e gel já testados.'] };
+}
+
+/** Teste de avaliação: recalibra ritmos (e a FC de limiar, no de 30 min). Sempre em terreno plano. */
+export function testWorkout(p: AthleteProfile, m: AthleteModel, kind: TestKind): Workout {
+  const wu = 2, cd = 1.5;
+  const flat = 'em terreno plano (pista, rua plana ou esteira a 1%)';
+  if (kind === '30min') {
+    const km = half(wu + 30 / m.paces.T + cd);
+    return { title: 'Teste de 30 minutos', km, test: kind, steps: [
+      `Aquecimento: ${wu} km leve + 4 × 20s acelerações`,
+      `30' no máximo sustentável — forte, mas constante do início ao fim — ${flat}`,
+      `Desaquecimento: ${cd} km bem leve`,
+      'Anote a distância dos 30 min e a FC média dos últimos 20 min: recalibra ritmo e FC'] };
+  }
+  const dist = kind === '5k' ? 5 : 3;
+  return { title: `Teste de ${dist} km`, km: half(wu + dist + cd), test: kind, steps: [
+    `Aquecimento: ${wu} km leve + 4 × 20s acelerações`,
+    `${dist} km no máximo que você sustenta, ${flat}. Largue controlado e acelere no último km`,
+    `Desaquecimento: ${cd} km bem leve`,
+    'Anote o tempo exato: ele recalibra seus ritmos'] };
 }
