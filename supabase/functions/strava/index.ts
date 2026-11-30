@@ -1,0 +1,128 @@
+// Edge Function "strava": conecta a conta do Strava do atleta e busca as corridas feitas.
+// O segredo do app Strava e os tokens dos atletas ficam só aqui (nunca no app).
+//
+// Ações (POST JSON { action, ... }, sempre com o login do usuário no header Authorization):
+//   authorize_url { redirectUri, state }  → { url }   link para o atleta autorizar no Strava
+//   connect { code }                      → { athleteName }
+//   status                                → { connected, athleteName, lastSyncAt }
+//   sync { after? (YYYY-MM-DD) }          → { activities: [...] }   corridas desde `after`
+//   disconnect                            → { ok }
+//
+// Segredos necessários (Supabase → Edge Functions → Secrets): STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET.
+// SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY já vêm prontos no ambiente das Edge Functions.
+
+import { createClient } from 'npm:@supabase/supabase-js@2';
+
+const cors = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+
+const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+const CLIENT_ID = Deno.env.get('STRAVA_CLIENT_ID');
+const CLIENT_SECRET = Deno.env.get('STRAVA_CLIENT_SECRET');
+const SCOPE = 'read,activity:read_all';
+
+interface Conn { user_id: string; athlete_id: number; athlete_name: string | null; access_token: string; refresh_token: string; expires_at: number; last_sync_at: string | null }
+
+async function tokenRequest(params: Record<string, string>) {
+  const res = await fetch('https://www.strava.com/oauth/token', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ client_id: CLIENT_ID, client_secret: CLIENT_SECRET, ...params }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message ?? 'Falha ao falar com o Strava');
+  return data;
+}
+
+/** Token válido: renova se faltar menos de 1 hora para expirar. */
+async function freshToken(conn: Conn): Promise<string> {
+  if (conn.expires_at - 3600 > Date.now() / 1000) return conn.access_token;
+  const t = await tokenRequest({ grant_type: 'refresh_token', refresh_token: conn.refresh_token });
+  await admin.from('strava_connections').update({ access_token: t.access_token, refresh_token: t.refresh_token, expires_at: t.expires_at }).eq('user_id', conn.user_id);
+  return t.access_token;
+}
+
+Deno.serve(async req => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  if (!CLIENT_ID || !CLIENT_SECRET) return json({ error: 'Configure STRAVA_CLIENT_ID e STRAVA_CLIENT_SECRET nos segredos da função.' }, 500);
+
+  const jwt = req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '') ?? '';
+  const { data: auth } = await admin.auth.getUser(jwt);
+  const user = auth?.user;
+  if (!user) return json({ error: 'Faça login de novo.' }, 401);
+
+  let body: Record<string, any> = {};
+  try { body = await req.json(); } catch { /* corpo vazio */ }
+
+  try {
+    switch (body.action) {
+      case 'authorize_url': {
+        const redirect = String(body.redirectUri ?? '');
+        if (!/^https?:\/\//.test(redirect)) return json({ error: 'redirectUri inválido' }, 400);
+        const q = new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: redirect, response_type: 'code', approval_prompt: 'auto', scope: SCOPE, state: String(body.state ?? '') });
+        return json({ url: `https://www.strava.com/oauth/authorize?${q}` });
+      }
+
+      case 'connect': {
+        if (!body.code) return json({ error: 'Código de autorização ausente' }, 400);
+        const t = await tokenRequest({ grant_type: 'authorization_code', code: String(body.code) });
+        const scope = String(body.scope ?? '');
+        if (scope && !scope.includes('activity:read')) return json({ error: 'Para importar suas corridas, autorize o acesso às atividades.' }, 400);
+        const athleteName = [t.athlete?.firstname, t.athlete?.lastname].filter(Boolean).join(' ') || null;
+        const { error } = await admin.from('strava_connections').upsert({
+          user_id: user.id, athlete_id: t.athlete?.id, athlete_name: athleteName,
+          access_token: t.access_token, refresh_token: t.refresh_token, expires_at: t.expires_at, scope,
+        });
+        if (error) throw error;
+        return json({ athleteName });
+      }
+
+      case 'status': {
+        const { data } = await admin.from('strava_connections').select('athlete_name, last_sync_at').eq('user_id', user.id).maybeSingle();
+        return json({ connected: !!data, athleteName: data?.athlete_name ?? null, lastSyncAt: data?.last_sync_at ?? null });
+      }
+
+      case 'sync': {
+        const { data: conn } = await admin.from('strava_connections').select('*').eq('user_id', user.id).maybeSingle<Conn>();
+        if (!conn) return json({ error: 'Strava não conectado' }, 400);
+        const token = await freshToken(conn);
+        const after = body.after ? Math.floor(new Date(`${body.after}T00:00:00Z`).getTime() / 1000) - 86400 : Math.floor(Date.now() / 1000) - 45 * 86400;
+        const activities: unknown[] = [];
+        for (let page = 1; page <= 3; page++) {
+          const res = await fetch(`https://www.strava.com/api/v3/athlete/activities?after=${after}&per_page=100&page=${page}`, { headers: { Authorization: `Bearer ${token}` } });
+          if (res.status === 401) return json({ error: 'O acesso ao Strava expirou. Conecte de novo.' }, 401);
+          if (res.status === 429) return json({ error: 'O Strava pediu uma pausa. Tente daqui a alguns minutos.' }, 429);
+          const list = await res.json();
+          if (!Array.isArray(list)) throw new Error('Resposta inesperada do Strava');
+          for (const a of list) activities.push({
+            id: a.id, name: a.name, sportType: a.sport_type ?? a.type,
+            date: String(a.start_date_local).slice(0, 10),
+            km: Math.round((a.distance ?? 0) / 100) / 10,
+            movingMin: Math.round((a.moving_time ?? 0) / 60),
+            elevGain: Math.round(a.total_elevation_gain ?? 0),
+          });
+          if (list.length < 100) break;
+        }
+        await admin.from('strava_connections').update({ last_sync_at: new Date().toISOString() }).eq('user_id', user.id);
+        return json({ activities });
+      }
+
+      case 'disconnect': {
+        const { data: conn } = await admin.from('strava_connections').select('*').eq('user_id', user.id).maybeSingle<Conn>();
+        if (conn) {
+          try { await fetch('https://www.strava.com/oauth/deauthorize', { method: 'POST', headers: { Authorization: `Bearer ${await freshToken(conn)}` } }); } catch { /* segue mesmo assim */ }
+          await admin.from('strava_connections').delete().eq('user_id', user.id);
+        }
+        return json({ ok: true });
+      }
+
+      default:
+        return json({ error: 'Ação desconhecida' }, 400);
+    }
+  } catch (e) {
+    return json({ error: (e as Error).message ?? 'Erro inesperado' }, 500);
+  }
+});

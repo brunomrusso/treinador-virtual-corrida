@@ -1,4 +1,4 @@
-import type { AthleteProfile, Injury, ISODate, PlanState, Severity, Terrain, Week } from './types.ts';
+import type { AthleteProfile, Feeling, Injury, ISODate, PlanState, Session, Severity, Terrain, Week } from './types.ts';
 import { addDays, diffDays, fmtShort, mondayOf, weekEnd } from './dates.ts';
 import { athleteModel, half, planWarnings } from './model.ts';
 import { generateWeeks } from './generate.ts';
@@ -69,6 +69,16 @@ export function autoAdapt(st: PlanState, today: ISODate): { state: PlanState; ad
     s = regenerate(s, today, { kind: 'adapted', text: `Semana de ${fmtShort(w.start)}: você fez ${Math.round(pct * 100)}% do volume (${half(done)} de ${half(plan)} km). O plano foi recalibrado para recomeçar em ~${ns} km/semana e subir aos poucos, sem salto de carga.` }, ns);
     return { state: s, adapted: true };
   }
+  // Feedback: treinos que pesaram demais seguram a progressão; fazer a mais não acelera o plano
+  const doneS = w.sessions.filter(x => x.status === 'done' && x.type !== 'race');
+  const heavy = doneS.filter(x => x.feeling === 'hard' || (x.rpe ?? 0) >= 9 || (x.type === 'easy' && (x.rpe ?? 0) >= 7)).length;
+  const light = doneS.filter(x => x.feeling === 'easy').length;
+  if (heavy >= 2 && w.target > 0) {
+    s = regenerate(s, today, { kind: 'adapted', text: `Semana de ${fmtShort(w.start)}: ${heavy} treinos pesaram mais do que deviam. A próxima semana repete o volume desta (${Math.round(w.target)} km) em vez de subir. Durma bem e mantenha as rodagens realmente leves.` }, Math.max(8, w.target));
+    return { state: s, adapted: true };
+  }
+  if (pct > 1.2) s.log = [{ date: today, kind: 'info', text: `Semana de ${fmtShort(w.start)}: você correu ${Math.round((pct - 1) * 100)}% a mais que o planejado. O plano não acelera por isso: subir volume rápido demais é a principal causa de lesão. Prefira cumprir o previsto.` }, ...s.log];
+  else if (light >= 2 && heavy === 0) s.log = [{ date: today, kind: 'info', text: 'Os treinos estão parecendo fáceis. Se continuar assim, faça um teste (5 ou 10 km forte) e atualize o tempo no cadastro para recalibrar seus ritmos.' }, ...s.log];
   if (w.sessions.some(x => x.type === 'long' && x.status !== 'done'))
     s.log = [{ date: today, kind: 'info', text: `O longão da semana de ${fmtShort(w.start)} não foi feito. Não compense dobrando: o próximo longão segue o plano.` }, ...s.log];
   return { state: s, adapted: false };
@@ -97,9 +107,22 @@ export function moveSession(st: PlanState, id: string, toDate: ISODate): MoveRes
   return { state: { ...st, weeks }, warning };
 }
 
-/** Marca o status de um treino. */
-export function setSessionStatus(st: PlanState, id: string, status: 'pending' | 'done' | 'skipped', extra: { realKm?: number | null; rpe?: number | null } = {}): PlanState {
-  return { ...st, weeks: st.weeks.map(w => ({ ...w, sessions: w.sessions.map(s => (s.id === id ? { ...s, status, realKm: status === 'done' ? extra.realKm ?? s.km : null, rpe: status === 'done' ? extra.rpe ?? null : null } : s)) })) };
+export interface DoneDetails { realKm?: number | null; rpe?: number | null; realMin?: number | null; realDplus?: number | null; feeling?: Feeling | null; note?: string | null; source?: 'manual' | 'strava'; activityIds?: number[] | null }
+
+/** Marca o status de um treino. Ao marcar como feito, guarda o que foi realizado; ao desfazer, limpa. */
+export function setSessionStatus(st: PlanState, id: string, status: 'pending' | 'done' | 'skipped', extra: DoneDetails = {}): PlanState {
+  return { ...st, weeks: st.weeks.map(w => ({ ...w, sessions: w.sessions.map(s => {
+    if (s.id !== id) return s;
+    if (status !== 'done') return { ...s, status, realKm: null, rpe: null, realMin: null, realDplus: null, feeling: null, note: null, source: null, activityIds: null };
+    return { ...s, status, realKm: extra.realKm ?? s.km, rpe: extra.rpe ?? null, realMin: extra.realMin ?? null, realDplus: extra.realDplus ?? null,
+      feeling: extra.feeling ?? null, note: extra.note ?? null, source: extra.source ?? 'manual', activityIds: extra.activityIds ?? null };
+  }) })) };
+}
+
+/** Diferença entre o feito e o planejado, em km (positivo = fez a mais). */
+export function kmDelta(s: Session): number | null {
+  if (s.status !== 'done' || s.realKm == null) return null;
+  return Math.round((Number(s.realKm) - s.km) * 10) / 10;
 }
 
 /** Dias livres (sem treino) da semana do treino, a partir de hoje: sugestões para remarcar. */

@@ -6,6 +6,8 @@ export type SessionStatus = 'pending' | 'done' | 'skipped';
 export type Severity = 'leve' | 'moderada' | 'grave';
 /** Onde o treino de trail é feito naquele dia */
 export type Terrain = 'trail' | 'treadmill' | 'road';
+/** Como o atleta sentiu o treino */
+export type Feeling = 'easy' | 'ok' | 'hard';
 /** Data local no formato YYYY-MM-DD */
 export type ISODate = string;
 
@@ -61,6 +63,13 @@ export interface Session {
   realKm?: number | null;
   rpe?: number | null;
   moved?: boolean;
+  /** Feedback do que foi feito (preenchido pelo atleta ou importado do Strava) */
+  realMin?: number | null;
+  realDplus?: number | null;
+  feeling?: Feeling | null;
+  note?: string | null;
+  source?: 'manual' | 'strava' | null;
+  activityIds?: number[] | null;
   /** Só em planos de trail: terreno escolhido e as versões do treino para cada terreno */
   terrain?: Terrain;
   variants?: Partial<Record<Terrain, SessionVariant>>;

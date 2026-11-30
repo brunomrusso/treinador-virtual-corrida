@@ -1,12 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
-import { addDays, DAY_LONG, DAY_SHORT, estimateMinutes, fmtDuration, freeDaysForMakeup, parseDate, weekday } from '@tvc/engine';
+import { Linking, Text, View } from 'react-native';
+import { addDays, DAY_LONG, DAY_SHORT, estimateMinutes, fmtDuration, freeDaysForMakeup, kmDelta, parseDate, weekday, type Feeling, type Session } from '@tvc/engine';
 import { ElevationProfile, IntensityChart } from '../../src/components/Charts';
 import { statusOf } from '../../src/components/SessionRow';
 import { TerrainPicker } from '../../src/components/TerrainPicker';
-import { Btn, Card, Choice, Display, Field, IconBtn, Label, Notice, Row, Screen, T, Tag } from '../../src/components/ui';
+import { Btn, Card, Choice, Display, Field, FieldRow, IconBtn, Label, Notice, Row, Screen, Stat, T, Tag } from '../../src/components/ui';
 import { notify } from '../../src/lib/notify';
+import { stravaActivityUrl } from '../../src/lib/strava';
 import { usePlan } from '../../src/state/PlanContext';
 import { c, f } from '../../src/theme';
 
@@ -20,6 +21,9 @@ export default function SessionScreen() {
   const [mode, setMode] = useState<'view' | 'done' | 'move' | 'makeup'>('view');
   const [realKm, setRealKm] = useState('');
   const [rpe, setRpe] = useState<number | null>(null);
+  const [realMin, setRealMin] = useState('');
+  const [feeling, setFeeling] = useState<Feeling | null>(null);
+  const [note, setNote] = useState('');
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
   if (!plan) return null;
   const week = plan.weeks.find(w => w.sessions.some(s => s.id === id));
@@ -48,7 +52,10 @@ export default function SessionScreen() {
           <Btn label="Marcar como feito" onPress={() => setMode('done')} style={{ flex: 1 }} />
         </Row>
   ) : mode === 'done' ? (
-    <Btn label="Confirmar" onPress={async () => { await setStatus(s.id, 'done', { realKm: Number(realKm.replace(',', '.')) || s.km, rpe }); back(); }} />
+    <Btn label="Salvar treino" onPress={async () => {
+      await setStatus(s.id, 'done', { realKm: Number(realKm.replace(',', '.')) || s.km, rpe, realMin: Number(realMin) || null, feeling, note: note.trim() || null, source: 'manual' });
+      back();
+    }} />
   ) : <Btn label="Cancelar" kind="secondary" onPress={() => (mode === 'makeup' ? back() : setMode('view'))} />;
 
   return (
@@ -76,7 +83,7 @@ export default function SessionScreen() {
 
       <TerrainPicker session={s} onChange={t => setTerrain(s.id, t)} />
 
-      {st === 'done' ? <Notice>{`Feito${s.realKm ? ` · ${s.realKm} km` : ''}${s.rpe ? ` · esforço ${s.rpe}/10` : ''}. Bom trabalho!`}</Notice> : null}
+      {st === 'done' ? <DoneSummary s={s} /> : null}
 
       {mode === 'makeup' ? (
         <Notice tone="warn">
@@ -87,11 +94,18 @@ export default function SessionScreen() {
 
       {mode === 'done' ? (
         <Card>
-          <Field label="Km realizados" unit="km" value={realKm} onChangeText={setRealKm} keyboardType="decimal-pad" placeholder={String(s.km)} />
+          <Display size={17}>Como foi?</Display>
+          <Choice options={[['easy', 'Fácil demais'], ['ok', 'Na medida'], ['hard', 'Pesado demais']]} value={feeling ?? ('' as Feeling)} onChange={setFeeling} columns={3} />
+          <FieldRow>
+            <Field label="Km feitos" unit="km" value={realKm} onChangeText={setRealKm} keyboardType="decimal-pad" placeholder={String(s.km)} />
+            <Field label="Tempo" unit="min" value={realMin} onChangeText={setRealMin} keyboardType="number-pad" placeholder={String(Math.round(estimateMinutes(plan.profile, s)))} />
+          </FieldRow>
           <View>
             <Label>Esforço percebido (1 = muito leve, 10 = máximo)</Label>
             <Choice options={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => [n, String(n)] as [number, string])} value={rpe ?? -1} onChange={setRpe} columns={5} />
           </View>
+          <Field label="Observações (opcional)" value={note} onChangeText={setNote} placeholder="ex.: dor leve no joelho no km 8" multiline maxLength={500} />
+          <T muted size={12}>Se você marcar dois treinos da semana como pesados demais, a semana seguinte não sobe de volume.</T>
         </Card>
       ) : null}
 
@@ -114,5 +128,31 @@ export default function SessionScreen() {
         ))}
       </View>
     </Screen>
+  );
+}
+
+const FEELING_LABEL: Record<Feeling, string> = { easy: 'Fácil demais', ok: 'Na medida', hard: 'Pesado demais' };
+
+/** Resumo do que foi feito: planejado × feito, sensação, observação e link para o Strava. */
+function DoneSummary({ s }: { s: Session }) {
+  const delta = kmDelta(s);
+  const deltaText = delta == null || Math.abs(delta) < 0.3 ? 'como planejado' : delta > 0 ? `${delta} km a mais` : `${Math.abs(delta)} km a menos`;
+  return (
+    <Card highlight>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Display size={17}>Treino feito</Display>
+        <T size={12} color={c.accent}>{s.source === 'strava' ? 'via Strava' : 'registrado por você'}</T>
+      </Row>
+      <Row>
+        <Stat label="Planejado" value={`${s.km} km`} />
+        <Stat label="Feito" value={`${s.realKm ?? s.km} km`} />
+        {s.realMin ? <Stat label="Tempo" value={fmtDuration(Number(s.realMin))} /> : null}
+      </Row>
+      <T muted size={13}>{deltaText}{s.realDplus ? ` · ${s.realDplus} m de subida` : ''}{s.feeling ? ` · ${FEELING_LABEL[s.feeling].toLowerCase()}` : ''}{s.rpe ? ` · esforço ${s.rpe}/10` : ''}</T>
+      {s.note ? <T size={13}>“{s.note}”</T> : null}
+      {s.activityIds?.length ? (
+        <Text accessibilityRole="link" onPress={() => Linking.openURL(stravaActivityUrl(s.activityIds![0]))} style={{ color: '#FC4C02', fontFamily: f.semi, fontSize: 13 }}>Ver no Strava</Text>
+      ) : null}
+    </Card>
   );
 }

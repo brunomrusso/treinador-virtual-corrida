@@ -4,13 +4,15 @@ import { View } from 'react-native';
 import { addDays, athleteModel, fmtPace, parseTime, type AthleteProfile } from '@tvc/engine';
 import { brToISO, isoToBR, RoutineFields, routineError } from '../../src/components/RoutineFields';
 import { Btn, Card, Display, Field, FieldRow, Notice, Row, Screen, Stat, T } from '../../src/components/ui';
-import { confirmAction } from '../../src/lib/notify';
+import { confirmAction, notify } from '../../src/lib/notify';
+import { startStravaConnect } from '../../src/lib/strava';
 import { useAuth } from '../../src/state/AuthContext';
 import { usePlan } from '../../src/state/PlanContext';
 import { c } from '../../src/theme';
 
 export default function Profile() {
-  const { plan, today, changeProfile, reset } = usePlan();
+  const { plan, today, changeProfile, reset, strava, syncStrava, disconnectStrava } = usePlan();
+  const [syncing, setSyncing] = useState(false);
   const { session, signOut } = useAuth();
   const [draft, setDraft] = useState<AthleteProfile | null>(plan?.profile ?? null);
   const [dateBR, setDateBR] = useState(plan ? isoToBR(plan.profile.raceDate) : '');
@@ -61,6 +63,22 @@ export default function Profile() {
         {err ? <T size={13} color={c.danger}>{err}</T> : null}
         <Btn label={busy ? 'Salvando…' : 'Salvar e readaptar o plano'} onPress={save} disabled={!!err || busy} />
         <T muted size={12}>Treinos já feitos ficam no histórico; só o que vem pela frente é recalculado.</T>
+      </Card>
+
+      <Card>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <Display size={17}>Strava</Display>
+          {strava?.connected ? <T size={12} color={c.accent}>Conectado</T> : null}
+        </Row>
+        {strava?.connected ? <>
+          <T muted size={13}>Conta: {strava.athleteName ?? 'Strava'}{strava.lastSyncAt ? ` · última sincronização ${new Date(strava.lastSyncAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : ''}</T>
+          <T muted size={13}>Suas corridas do Strava marcam os treinos como feitos automaticamente, com km, tempo e subida reais.</T>
+          <Btn label={syncing ? 'Sincronizando…' : 'Sincronizar agora'} kind="secondary" disabled={syncing} onPress={async () => { setSyncing(true); try { await syncStrava(); } finally { setSyncing(false); } }} />
+          <Btn label="Desconectar Strava" kind="ghost" onPress={() => confirmAction('Desconectar o Strava?', 'Os treinos já importados continuam no seu histórico.', 'Desconectar', disconnectStrava)} />
+        </> : <>
+          <T muted size={13}>Conecte para que suas corridas (de qualquer relógio que envia ao Strava) marquem os treinos como feitos sozinhas.</T>
+          <Btn label="Conectar com o Strava" onPress={() => startStravaConnect().catch(e => notify('Strava', e?.message ?? ''))} style={{ backgroundColor: '#FC4C02' }} textColor="#FFFFFF" />
+        </>}
       </Card>
 
       <Card>

@@ -241,3 +241,61 @@ test('estatísticas e duração estimada', async () => {
   assert.equal(fmtDuration(75), '1h15');
   assert.equal(fmtDuration(42), "40'");
 });
+
+test('strava: casa corridas com os treinos, soma no mesmo dia e não reaproveita', async () => {
+  const { matchActivities } = await import('../src/index.ts');
+  let p = createPlan(half, TODAY);
+  const s0 = p.weeks[0].sessions[0];
+  const acts = [
+    { id: 1, date: s0.date, sportType: 'Run', km: 5, movingMin: 30, elevGain: 20 },
+    { id: 2, date: s0.date, sportType: 'Run', km: 3.2, movingMin: 18, elevGain: 5 },
+    { id: 3, date: s0.date, sportType: 'Ride', km: 40, movingMin: 90, elevGain: 300 },
+  ];
+  const r = matchActivities(p, acts, '2026-12-06');
+  const done = r.state.weeks[0].sessions[0];
+  assert.equal(done.status, 'done');
+  assert.equal(done.realKm, 8.2);
+  assert.equal(done.source, 'strava');
+  assert.deepEqual(done.activityIds, [1, 2]);
+  const again = matchActivities(r.state, acts, '2026-12-06');
+  assert.equal(again.matched.length, 0, 'mesma atividade não é usada duas vezes');
+});
+
+test('strava: corrida um dia depois do previsto casa com o treino; sem treino perto fica sem par', async () => {
+  const { matchActivities, addDays: add } = await import('../src/index.ts');
+  const p = createPlan(half, TODAY);
+  const s0 = p.weeks[0].sessions[0];
+  const r = matchActivities(p, [{ id: 9, date: add(s0.date, 1), sportType: 'TrailRun', km: 6, movingMin: 40, elevGain: 100 }], '2026-12-06');
+  assert.equal(r.matched[0].sessionId, s0.id);
+  const lonely = matchActivities(p, [{ id: 10, date: '2026-12-25', sportType: 'Run', km: 6, movingMin: 40, elevGain: 0 }], '2026-12-26');
+  assert.ok(lonely.unmatched.length + lonely.matched.length === 1);
+});
+
+test('strava: não sobrescreve treino marcado à mão', async () => {
+  const { matchActivities } = await import('../src/index.ts');
+  let p = createPlan(half, TODAY);
+  const s0 = p.weeks[0].sessions[0];
+  p = setSessionStatus(p, s0.id, 'done', { realKm: 7, feeling: 'ok' });
+  const r = matchActivities(p, [{ id: 5, date: s0.date, sportType: 'Run', km: 9, movingMin: 50, elevGain: 0 }], '2026-12-06');
+  assert.equal(r.state.weeks[0].sessions[0].realKm, 7);
+});
+
+test('feedback: dois treinos pesados seguram a progressão da semana seguinte', () => {
+  let p = createPlan(half, TODAY);
+  const w0 = p.weeks[0];
+  for (const s of w0.sessions) p = setSessionStatus(p, s.id, 'done', { feeling: 'hard', rpe: 9 });
+  const r = autoAdapt(p, '2026-12-08');
+  assert.ok(r.adapted);
+  const next = r.state.weeks.find(w => w.start === '2026-12-07')!;
+  assert.ok(next.target <= Math.round(w0.target) + 1, `${w0.target} → ${next.target}`);
+  assert.match(r.state.log[0].text, /pesaram/);
+});
+
+test('feedback: fazer a mais não acelera o plano', () => {
+  let p = createPlan(half, TODAY);
+  for (const s of p.weeks[0].sessions) p = setSessionStatus(p, s.id, 'done', { realKm: s.km * 1.5, feeling: 'ok' });
+  const before = p.weeks[1].target;
+  const r = autoAdapt(p, '2026-12-08');
+  assert.equal(r.state.weeks[1].target, before);
+  assert.match(r.state.log[0].text, /a mais/);
+});

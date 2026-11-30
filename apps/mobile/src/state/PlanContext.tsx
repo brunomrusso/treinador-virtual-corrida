@@ -1,10 +1,11 @@
 import * as Crypto from 'expo-crypto';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  autoAdapt, createPlan, endInjury, moveSession, registerInjury, setSessionStatus, setSessionTerrain, toISO, updateProfile,
-  type AthleteProfile, type PlanState, type Severity, type Terrain,
+  autoAdapt, createPlan, endInjury, matchActivities, moveSession, registerInjury, setSessionStatus, setSessionTerrain, toISO, updateProfile,
+  type AthleteProfile, type DoneDetails, type PlanState, type Severity, type Terrain,
 } from '@tvc/engine';
 import { archiveActivePlan, loadActivePlan, recordInjury, savePlan } from '../lib/planRepo';
+import { stravaConnect, stravaDisconnect, stravaStatus, stravaSync, type StravaStatus } from '../lib/strava';
 import { useAuth } from './AuthContext';
 import { notify } from '../lib/notify';
 
@@ -13,7 +14,11 @@ interface PlanValue {
   plan: PlanState | null;
   today: string;
   create: (p: AthleteProfile) => Promise<void>;
-  setStatus: (id: string, status: 'pending' | 'done' | 'skipped', extra?: { realKm?: number | null; rpe?: number | null }) => Promise<void>;
+  setStatus: (id: string, status: 'pending' | 'done' | 'skipped', extra?: DoneDetails) => Promise<void>;
+  strava: StravaStatus | null;
+  syncStrava: (opts?: { silent?: boolean }) => Promise<number>;
+  finishStravaConnect: (code: string, scope?: string) => Promise<void>;
+  disconnectStrava: () => Promise<void>;
   move: (id: string, toDate: string) => Promise<string | null>;
   setTerrain: (id: string, terrain: Terrain) => Promise<void>;
   injury: (input: { severity: Severity; days: number; area?: string }) => Promise<void>;
@@ -29,6 +34,9 @@ export function PlanProvider({ children }: { children: ReactNode }) {
   const userId = session?.user.id ?? null;
   const [plan, setPlan] = useState<PlanState | null>(null);
   const [loading, setLoading] = useState(true);
+  const [strava, setStrava] = useState<StravaStatus | null>(null);
+  const planRef = useRef<PlanState | null>(null);
+  planRef.current = plan;
   const planId = useRef<string | null>(null);
   const today = toISO(new Date());
 
@@ -57,8 +65,41 @@ export function PlanProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => { reload(); }, [reload]);
 
+  /** Busca as corridas no Strava e marca os treinos correspondentes como feitos. Devolve quantos marcou. */
+  const syncStrava = useCallback(async (opts?: { silent?: boolean }) => {
+    const current = planRef.current;
+    if (!current || !planId.current) return 0;
+    try {
+      const acts = await stravaSync(current.planStart);
+      const latest = planRef.current ?? current;
+      const r = matchActivities(latest, acts, today);
+      if (r.matched.length) await commit(r.state, latest);
+      setStrava(await stravaStatus());
+      if (!opts?.silent) notify('Strava sincronizado', r.matched.length ? `${r.matched.length} treino(s) marcado(s) como feito(s).` : 'Nenhuma corrida nova para marcar.');
+      return r.matched.length;
+    } catch (e: any) {
+      if (!opts?.silent) notify('Não foi possível sincronizar', e?.message ?? '');
+      return 0;
+    }
+  }, [today, commit]);
+
+  // Ao abrir o app: vê se o Strava está conectado e importa as corridas novas, sem avisos
+  useEffect(() => {
+    if (!userId || !plan || loading) return;
+    let alive = true;
+    stravaStatus().then(st => { if (!alive) return; setStrava(st); if (st.connected) syncStrava({ silent: true }); }).catch(() => {});
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, loading, !!plan]);
+
   const value: PlanValue = {
-    loading, plan, today, reload,
+    loading, plan, today, reload, strava, syncStrava,
+    finishStravaConnect: async (code, scope) => {
+      await stravaConnect(code, scope);
+      setStrava(await stravaStatus());
+      await syncStrava();
+    },
+    disconnectStrava: async () => { await stravaDisconnect(); setStrava({ connected: false, athleteName: null, lastSyncAt: null }); },
     create: async p => {
       await archiveActivePlan();
       planId.current = Crypto.randomUUID();

@@ -8,3 +8,4 @@ export * from './generate.ts';
 export * from './plan.ts';
 export * from './persistence.ts';
 export * from './stats.ts';
+export * from './activities.ts';

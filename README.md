@@ -34,7 +34,7 @@ Pré-requisitos: Node 22+, conta grátis no [Supabase](https://supabase.com), ap
    cd apps/mobile && npx expo install --fix   # alinha as versões com o SDK atual do Expo
    ```
 2. **Criar o banco**: no Supabase, crie um projeto. Em *SQL Editor*, cole e rode, **em ordem**, cada arquivo de
-   `supabase/migrations/` (`20261130000000_init.sql`, depois `20261130120000_trail_terrain.sql`). (Ou, com a CLI: `npx supabase link` e `npx supabase db push`.)
+   `supabase/migrations/`, em ordem de nome (`20261130000000_init.sql`, `20261130120000_trail_terrain.sql`, `20261130180000_feedback_strava.sql`). (Ou, com a CLI: `npx supabase link` e `npx supabase db push`.)
 3. **Login por e-mail**: em *Authentication → Sign In / Providers → Email*, deixe ativo.
    Para testar mais rápido, desative "Confirm email"; reative antes de lançar.
 4. **Variáveis**: copie `apps/mobile/.env.example` para `apps/mobile/.env` e preencha URL e *anon key*
@@ -58,6 +58,23 @@ O arquivo `render.yaml` já tem tudo configurado.
 
 Depois disso, todo `git push` na `main` publica uma versão nova sozinho.
 
+## Conectar o Strava
+
+As corridas do Strava marcam os treinos como feitos (km, tempo e subida reais). O segredo do app Strava e os
+tokens dos atletas ficam só na Edge Function `supabase/functions/strava`, nunca no app.
+
+1. **Banco**: rode `supabase/migrations/20261130180000_feedback_strava.sql` no SQL Editor.
+2. **App no Strava**: em [strava.com/settings/api](https://www.strava.com/settings/api) crie um app.
+   *Authorization Callback Domain* = o domínio do site (ex.: `treinador-virtual-corrida.onrender.com`, sem `https://`).
+   Anote o **Client ID** e o **Client Secret**.
+3. **Função**: no Supabase, *Edge Functions → Deploy a new function → Via Editor*, nome `strava`,
+   cole `supabase/functions/strava/index.ts` e publique. (Ou, com a CLI: `npx supabase functions deploy strava`.)
+4. **Segredos**: *Edge Functions → Secrets*: `STRAVA_CLIENT_ID` e `STRAVA_CLIENT_SECRET`.
+5. No app: **Perfil → Conectar com o Strava**.
+
+Limites do Strava: um app novo atende 1 atleta e pode subir para 10 sem análise; acima disso precisa de aprovação.
+Antes de lançar, troque o botão pelo oficial "Connect with Strava" (guia de marca do Strava).
+
 ## Como os dados ficam no banco
 
 | Tabela | Conteúdo |
@@ -68,6 +85,7 @@ Depois disso, todo `git push` na `main` publica uma versão nova sozinho.
 | `sessions` | Treinos: data, tipo, km, D+, passos, status, km real, esforço |
 | `plan_events` | Log de ajustes do treinador ("semana recalibrada", "lesão registrada"…) |
 | `injuries` | Histórico de lesões |
+| `strava_connections` | Tokens do Strava por usuário — sem acesso pelo app (RLS sem políticas), só pela Edge Function |
 
 Todas têm `user_id` e políticas RLS `user_id = auth.uid()`. O app roda o motor e grava o estado inteiro numa
 transação pela função `save_plan_state`, que também confere se o plano pertence a quem está chamando.

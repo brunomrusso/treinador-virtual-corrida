@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Text, View } from 'react-native';
 import {
-  currentWeek, DAY_LONG, diffDays, estimateMinutes, fmtDuration, parseDate, PHASES, weekday, weekDoneKm, weekPlannedKm,
+  currentWeek, DAY_LONG, diffDays, estimateMinutes, fmtDuration, kmDelta, parseDate, PHASES, weekday, weekDoneKm, weekPlannedKm,
   type Session,
 } from '@tvc/engine';
 import { ElevationProfile, IntensityChart } from '../../src/components/Charts';
@@ -105,6 +105,7 @@ function TodayCard({ s, isToday, today, weekLabel, onDone, onTerrain, plan }: {
         {s.dplus ? <Stat label="Subida" value={`${s.dplus} m`} /> : <Stat label="Intensidade" value={s.type === 'quality' ? 'Forte' : 'Leve'} />}
         {s.terrain === 'trail' && s.dplus ? <Stat label="Km-esforço" value={`${Math.round((s.km + s.dplus / 100) * 2) / 2}`} /> : null}
       </Row>
+      {done ? <T muted size={13}>Feito: {s.realKm ?? s.km} km{(() => { const d = kmDelta(s); return d && Math.abs(d) >= 0.3 ? ` (${d > 0 ? '+' : ''}${d} km)` : ''; })()}{s.source === 'strava' ? ' · via Strava' : ''}</T> : null}
       <TerrainPicker session={s} onChange={onTerrain} />
       <Row>
         <Btn label="Ver treino" onPress={() => router.push(`/session/${encodeURIComponent(s.id)}`)} style={{ flex: 1 }} />

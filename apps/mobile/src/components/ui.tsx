@@ -38,9 +38,9 @@ export function Kicker({ children, color = c.accent }: { children: ReactNode; co
   return <Text style={{ fontFamily: f.semi, fontSize: 12, letterSpacing: 0.6, color }}>{children}</Text>;
 }
 
-export function Btn({ label, onPress, kind = 'primary', disabled, style, icon }: { label: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'ghost'; disabled?: boolean; style?: StyleProp<ViewStyle>; icon?: IconName }) {
+export function Btn({ label, onPress, kind = 'primary', disabled, style, icon, textColor }: { label: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'ghost'; disabled?: boolean; style?: StyleProp<ViewStyle>; icon?: IconName; textColor?: string }) {
   const bg = kind === 'primary' ? c.accent : 'transparent';
-  const fg = kind === 'primary' ? c.accentInk : c.ink;
+  const fg = textColor ?? (kind === 'primary' ? c.accentInk : c.ink);
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ disabled }} onPress={onPress} disabled={disabled}
       style={({ pressed }) => [{ minHeight: 52, paddingHorizontal: 18, borderRadius: 16, flexDirection: 'row', gap: 8, justifyContent: 'center', alignItems: 'center', backgroundColor: bg,

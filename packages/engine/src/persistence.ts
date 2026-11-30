@@ -10,6 +10,8 @@ export interface SessionRow {
   id: string; date: string; type: Session['type']; hard: boolean; title: string; km: number; dplus: number;
   steps: string[]; status: Session['status']; real_km: number | null; rpe: number | null; moved: boolean;
   terrain?: Terrain | null; variants?: Session['variants'] | null;
+  real_min?: number | null; real_dplus?: number | null; feeling?: Session['feeling']; note?: string | null;
+  source?: Session['source']; activity_ids?: number[] | null;
 }
 export interface EventRow { date: string; kind: PlanEvent['kind']; text: string; seq?: number }
 
@@ -21,6 +23,8 @@ export function toRows(planId: string, st: PlanState) {
     id: s.id, date: s.date, type: s.type, hard: s.hard, title: s.title, km: s.km, dplus: s.dplus, steps: s.steps,
     status: s.status, real_km: s.realKm ?? null, rpe: s.rpe ?? null, moved: !!s.moved,
     terrain: s.terrain ?? null, variants: s.variants ?? null,
+    real_min: s.realMin ?? null, real_dplus: s.realDplus ?? null, feeling: s.feeling ?? null, note: s.note ?? null,
+    source: s.source ?? null, activity_ids: s.activityIds ?? null,
   })));
   const events: EventRow[] = st.log.map(e => ({ date: e.date, kind: e.kind, text: e.text }));
   return { p_plan: plan, p_weeks: weeks, p_sessions: sessions, p_events: events };
@@ -35,7 +39,9 @@ export function fromRows(plan: PlanRow, weeks: WeekRow[], sessions: SessionRow[]
   for (const s of [...sessions].sort((a, b) => (a.date < b.date ? -1 : 1))) {
     const w = ws.find(w => w.start <= s.date && s.date <= addDaysISO(w.start, 6));
     if (!w) continue;
-    w.sessions.push({ id: s.id, date: s.date, type: s.type, hard: s.hard, title: s.title, km: Number(s.km), dplus: s.dplus, steps: s.steps, status: s.status, realKm: s.real_km == null ? null : Number(s.real_km), rpe: s.rpe, moved: s.moved, ...(s.terrain ? { terrain: s.terrain } : {}), ...(s.variants ? { variants: s.variants } : {}) });
+    w.sessions.push({ id: s.id, date: s.date, type: s.type, hard: s.hard, title: s.title, km: Number(s.km), dplus: s.dplus, steps: s.steps, status: s.status, realKm: s.real_km == null ? null : Number(s.real_km), rpe: s.rpe, moved: s.moved, ...(s.terrain ? { terrain: s.terrain } : {}), ...(s.variants ? { variants: s.variants } : {}),
+      realMin: s.real_min == null ? null : Number(s.real_min), realDplus: s.real_dplus ?? null, feeling: s.feeling ?? null, note: s.note ?? null,
+      source: s.source ?? null, activityIds: s.activity_ids ? s.activity_ids.map(Number) : null });
   }
   return {
     profile: plan.athlete_profile, planStart: plan.plan_start, revision: plan.revision, weeks: ws,
