@@ -30,10 +30,12 @@ interface PlanValue {
 const PlanCtx = createContext<PlanValue | null>(null);
 
 export function PlanProvider({ children }: { children: ReactNode }) {
-  const { session } = useAuth();
+  const { session, loading: authLoading } = useAuth();
   const userId = session?.user.id ?? null;
   const [plan, setPlan] = useState<PlanState | null>(null);
   const [loading, setLoading] = useState(true);
+  // Para qual usuário o plano já foi carregado: evita mostrar "sem plano" no instante entre o login e a carga
+  const [loadedFor, setLoadedFor] = useState<string | null | undefined>(undefined);
   const [strava, setStrava] = useState<StravaStatus | null>(null);
   const planRef = useRef<PlanState | null>(null);
   planRef.current = plan;
@@ -48,7 +50,8 @@ export function PlanProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const reload = useCallback(async () => {
-    if (!userId) { setPlan(null); planId.current = null; setLoading(false); return; }
+    if (authLoading) return;
+    if (!userId) { setPlan(null); planId.current = null; setLoading(false); setLoadedFor(null); return; }
     setLoading(true);
     try {
       const stored = await loadActivePlan();
@@ -60,8 +63,8 @@ export function PlanProvider({ children }: { children: ReactNode }) {
       if (adapted) notify('Plano readaptado', state.log[0]?.text ?? '');
     } catch (e: any) {
       notify('Erro ao carregar o plano', e?.message ?? '');
-    } finally { setLoading(false); }
-  }, [userId, today, commit]);
+    } finally { setLoading(false); setLoadedFor(userId); }
+  }, [userId, authLoading, today, commit]);
 
   useEffect(() => { reload(); }, [reload]);
 
@@ -93,7 +96,7 @@ export function PlanProvider({ children }: { children: ReactNode }) {
   }, [userId, loading, !!plan]);
 
   const value: PlanValue = {
-    loading, plan, today, reload, strava, syncStrava,
+    loading: authLoading || loading || loadedFor !== userId, plan, today, reload, strava, syncStrava,
     finishStravaConnect: async (code, scope) => {
       await stravaConnect(code, scope);
       setStrava(await stravaStatus());

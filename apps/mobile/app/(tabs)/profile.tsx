@@ -68,7 +68,7 @@ export default function Profile() {
       <Card>
         <Row style={{ justifyContent: 'space-between' }}>
           <Display size={17}>Strava</Display>
-          {strava?.connected ? <T size={12} color={c.accent}>Conectado</T> : null}
+          {strava?.connected ? <T size={12} color={c.accent}>Conectado</T> : strava === null ? <T muted size={12}>Verificando…</T> : <T muted size={12}>Não conectado</T>}
         </Row>
         {strava?.connected ? <>
           <T muted size={13}>Conta: {strava.athleteName ?? 'Strava'}{strava.lastSyncAt ? ` · última sincronização ${new Date(strava.lastSyncAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : ''}</T>
