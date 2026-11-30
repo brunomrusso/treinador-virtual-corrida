@@ -160,3 +160,20 @@ export function Progress({ value }: { value: number }) {
 export function Row({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10 }, style]}>{children}</View>;
 }
+
+/** Caixa de marcar com texto (aceites, confirmações) */
+export function Checkbox({ value, onChange, children }: { value: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
+  return (
+    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: value }} onPress={() => onChange(!value)} style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start', paddingVertical: 4 }}>
+      <View style={{ width: 24, height: 24, marginTop: 1, borderRadius: 7, borderWidth: 1.5, borderColor: value ? c.accent : c.muted, backgroundColor: value ? c.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+        {value ? <Icon name="check" size={15} color={c.accentInk} strokeWidth={3} /> : null}
+      </View>
+      <View style={{ flex: 1 }}>{children}</View>
+    </Pressable>
+  );
+}
+
+/** Link de texto dentro de um parágrafo */
+export function TextLink({ children, onPress }: { children: ReactNode; onPress: () => void }) {
+  return <Text accessibilityRole="link" onPress={onPress} style={{ color: c.accent, fontFamily: f.semi, textDecorationLine: 'underline' }}>{children}</Text>;
+}

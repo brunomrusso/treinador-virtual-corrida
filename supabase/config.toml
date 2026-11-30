@@ -1,0 +1,5 @@
+# Configuração usada pela CLI do Supabase (npx supabase functions deploy ...).
+# No painel, o equivalente é desligar "Verify JWT" na função strava-webhook.
+
+[functions.strava-webhook]
+verify_jwt = false

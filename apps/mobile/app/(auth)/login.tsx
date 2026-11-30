@@ -2,6 +2,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { notify } from '../../src/lib/notify';
+import { ConsentFields } from '../../src/components/ConsentFields';
+import { LEGAL } from '../../src/legal';
 import { supabase } from '../../src/lib/supabase';
 import { Btn, Display, Field, IconBtn, Segmented, Screen, T } from '../../src/components/ui';
 
@@ -12,6 +14,8 @@ export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
+  const [terms, setTerms] = useState(false);
+  const [health, setHealth] = useState(false);
 
   async function submit() {
     setBusy(true);
@@ -20,7 +24,7 @@ export default function Login() {
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (error) throw error;
       } else {
-        const { data, error } = await supabase.auth.signUp({ email: email.trim(), password, options: { data: { display_name: name.trim() } } });
+        const { data, error } = await supabase.auth.signUp({ email: email.trim(), password, options: { data: { display_name: name.trim(), terms_version: LEGAL.version, health_consent: true } } });
         if (error) throw error;
         if (!data.session) notify('Confirme seu e-mail', 'Enviamos um link de confirmação. Depois de confirmar, entre com seu e-mail e senha.');
       }
@@ -29,7 +33,7 @@ export default function Login() {
     } finally { setBusy(false); }
   }
 
-  const invalid = !email.includes('@') || password.length < 6 || (mode === 'up' && !name.trim());
+  const invalid = !email.includes('@') || password.length < 6 || (mode === 'up' && (!name.trim() || !terms || !health));
   return (
     <Screen footer={<Btn label={busy ? 'Aguarde…' : mode === 'in' ? 'Entrar' : 'Criar conta'} onPress={submit} disabled={invalid || busy} />}>
       <View style={{ flexDirection: 'row' }}>
@@ -45,6 +49,7 @@ export default function Login() {
         <Field label="E-mail" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" placeholder="voce@email.com" />
         <Field label="Senha" value={password} onChangeText={setPassword} secureTextEntry autoComplete={mode === 'in' ? 'password' : 'new-password'} placeholder="Mínimo de 6 caracteres" />
       </View>
+      {mode === 'up' ? <ConsentFields terms={terms} health={health} onTerms={setTerms} onHealth={setHealth} /> : null}
       <T muted size={12} style={{ textAlign: 'center' }}>Seus treinos ficam salvos na sua conta e aparecem em qualquer aparelho.</T>
     </Screen>
   );

@@ -13,11 +13,15 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-const cors = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
+// CORS: só o site do app pode chamar. Segredo APP_ORIGIN = "https://seu-app.onrender.com" (vários separados por vírgula).
+// Sem APP_ORIGIN, aceita qualquer origem (útil em desenvolvimento).
+const ALLOWED = (Deno.env.get('APP_ORIGIN') ?? '*').split(',').map(s => s.trim()).filter(Boolean);
+let cors: Record<string, string> = {};
+function setCors(req: Request) {
+  const origin = req.headers.get('origin') ?? '';
+  const allow = ALLOWED.includes('*') ? '*' : ALLOWED.includes(origin) || /^http:\/\/localhost(:\d+)?$/.test(origin) ? origin : ALLOWED[0];
+  cors = { 'Access-Control-Allow-Origin': allow, 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS', Vary: 'Origin' };
+}
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
@@ -46,6 +50,7 @@ async function freshToken(conn: Conn): Promise<string> {
 }
 
 Deno.serve(async req => {
+  setCors(req);
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (!CLIENT_ID || !CLIENT_SECRET) return json({ error: 'Configure STRAVA_CLIENT_ID e STRAVA_CLIENT_SECRET nos segredos da função.' }, 500);
 

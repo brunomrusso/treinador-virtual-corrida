@@ -8,7 +8,7 @@ const pickRoutine = (d: AthleteProfile) => ({ daysPerWeek: d.daysPerWeek, availD
 const GUIDE_LABEL = { pace: 'ritmo', hr: 'FC', rpe: 'esforço' } as const;
 const HR_SOURCE = { lab: 'exame', field: 'teste de 30 min', estimate: 'estimativa' } as const;
 import { isoToBR, RoutineFields, routineError } from '../../src/components/RoutineFields';
-import { Btn, Card, Display, Field, FieldRow, Label, Notice, Row, Screen, Stat, T } from '../../src/components/ui';
+import { Btn, Card, Display, Field, FieldRow, Label, Notice, Row, Screen, Stat, T, TextLink } from '../../src/components/ui';
 import { confirmAction, notify } from '../../src/lib/notify';
 import { startStravaConnect } from '../../src/lib/strava';
 import { useAuth } from '../../src/state/AuthContext';
@@ -97,6 +97,16 @@ export default function Profile() {
         {injActive
           ? <Notice tone="injury">{`Pausa ativa até ${isoToBR(plan.injury!.returnDate)}. Quando estiver bem, use o aviso na aba Hoje.`}</Notice>
           : <><T muted size={13}>Registre para pausar o plano e voltar com carga reduzida.</T><Btn label="Registrar lesão" kind="secondary" onPress={() => router.push('/injury')} /></>}
+      </Card>
+
+      <Card>
+        <Display size={17}>Privacidade</Display>
+        <Row style={{ flexWrap: 'wrap', gap: 16 }}>
+          <TextLink onPress={() => router.push('/legal/privacy')}>Política de privacidade</TextLink>
+          <TextLink onPress={() => router.push('/legal/terms')}>Termos de uso</TextLink>
+        </Row>
+        <T muted size={12}>Seus dados de saúde são usados só para montar o seu plano e nunca são mostrados a outras pessoas.</T>
+        <Btn label="Excluir minha conta" kind="ghost" textColor={c.danger} onPress={() => router.push('/delete-account')} />
       </Card>
 
       <Card>

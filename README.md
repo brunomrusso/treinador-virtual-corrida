@@ -34,7 +34,7 @@ Pré-requisitos: Node 22+, conta grátis no [Supabase](https://supabase.com), ap
    cd apps/mobile && npx expo install --fix   # alinha as versões com o SDK atual do Expo
    ```
 2. **Criar o banco**: no Supabase, crie um projeto. Em *SQL Editor*, cole e rode, **em ordem**, cada arquivo de
-   `supabase/migrations/`, em ordem de nome (`20261130000000_init.sql`, `20261130120000_trail_terrain.sql`, `20261130180000_feedback_strava.sql`, `20261130200000_zones_tests.sql`, `20261130220000_races.sql`). (Ou, com a CLI: `npx supabase link` e `npx supabase db push`.)
+   `supabase/migrations/`, em ordem de nome (`20261130000000_init.sql`, `20261130120000_trail_terrain.sql`, `20261130180000_feedback_strava.sql`, `20261130200000_zones_tests.sql`, `20261130220000_races.sql`, `20261201000000_consent_conflict.sql`). (Ou, com a CLI: `npx supabase link` e `npx supabase db push`.)
 3. **Login por e-mail**: em *Authentication → Sign In / Providers → Email*, deixe ativo.
    Para testar mais rápido, desative "Confirm email"; reative antes de lançar.
 4. **Variáveis**: copie `apps/mobile/.env.example` para `apps/mobile/.env` e preencha URL e *anon key*
@@ -91,6 +91,16 @@ tokens dos atletas ficam só na Edge Function `supabase/functions/strava`, nunca
 
 Limites do Strava: um app novo atende 1 atleta e pode subir para 10 sem análise; acima disso precisa de aprovação.
 Antes de lançar, troque o botão pelo oficial "Connect with Strava" (guia de marca do Strava).
+
+## Privacidade, LGPD e segurança
+
+- Cadastro exige aceite dos Termos e da Política e consentimento específico para dados de saúde (gravados em `profiles`);
+  contas antigas ou termos novos (`apps/mobile/src/legal.ts` → `version`) caem na tela de aceite.
+- **Preencha** `controller` e `contactEmail` em `apps/mobile/src/legal.ts` e revise os textos com um advogado.
+- Excluir conta: Edge Function `account` (apaga o usuário; tudo some em cascata; revoga o Strava).
+- Webhook do Strava (`strava-webhook`, sem verificação de JWT): apaga tokens quando o atleta revoga pelo Strava.
+- Segredo `APP_ORIGIN` nas funções `strava` e `account` restringe quem pode chamá-las.
+- `save_plan_state` recebe a versão carregada (`p_base`) e recusa gravação se outro aparelho salvou antes.
 
 ## Como os dados ficam no banco
 

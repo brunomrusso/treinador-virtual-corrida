@@ -30,7 +30,7 @@ function Splash() {
 
 /** Direciona: sem login → boas-vindas; sem plano → cadastro; com plano → abas. */
 function Gate() {
-  const { session, loading } = useAuth();
+  const { session, loading, consent } = useAuth();
   const { plan, loading: planLoading } = usePlan();
   const segments = useSegments();
   const busy = loading || (!!session && planLoading);
@@ -38,10 +38,12 @@ function Gate() {
   useEffect(() => {
     if (busy) return;
     const area = segments[0];
+    if (area === 'legal') return; // termos e privacidade abrem com ou sem login
     if (!session) { if (area !== '(auth)') router.replace('/welcome'); return; }
+    if (consent === 'missing') { if (area !== 'consent') router.replace('/consent'); return; }
     if (!plan) { if (area !== 'onboarding') router.replace('/onboarding'); return; }
-    if (area === '(auth)' || area === 'onboarding') router.replace('/');
-  }, [busy, session, plan, segments]);
+    if (area === '(auth)' || area === 'onboarding' || area === 'consent') router.replace('/');
+  }, [busy, session, plan, segments, consent]);
 
   return (
     <>

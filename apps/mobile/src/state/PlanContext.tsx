@@ -4,7 +4,7 @@ import {
   autoAdapt, createPlan, endInjury, matchActivities, moveSession, recordTest, removeRace as removeRaceFn, saveRace as saveRaceFn, registerInjury, setSessionStatus, setSessionTerrain, toISO, updateProfile,
   type AthleteProfile, type DoneDetails, type PlanState, type Severity, type Terrain, type Race, type TestInput, type TestKind,
 } from '@tvc/engine';
-import { archiveActivePlan, loadActivePlan, recordInjury, savePlan } from '../lib/planRepo';
+import { archiveActivePlan, loadActivePlan, PlanConflictError, recordInjury, savePlan } from '../lib/planRepo';
 import { stravaConnect, stravaDisconnect, stravaStatus, stravaSync, type StravaStatus } from '../lib/strava';
 import { useAuth } from './AuthContext';
 import { notify } from '../lib/notify';
@@ -45,11 +45,26 @@ export function PlanProvider({ children }: { children: ReactNode }) {
   const planId = useRef<string | null>(null);
   const today = toISO(new Date());
 
-  /** Aplica uma mudança: mostra na hora e grava no servidor; desfaz se falhar. */
+  // Versão do plano no banco que este aparelho conhece, e fila para gravar uma mudança de cada vez
+  const baseRef = useRef<string | null>(null);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const reloadRef = useRef<() => Promise<void>>(async () => {});
+
+  /** Aplica uma mudança: mostra na hora e grava no servidor; desfaz se falhar; recarrega se outro aparelho mudou o plano. */
   const commit = useCallback(async (next: PlanState, prev: PlanState | null) => {
     setPlan(next);
-    try { await savePlan(planId.current!, next); }
-    catch (e: any) { setPlan(prev); notify('Não foi possível salvar', e?.message ?? 'Verifique sua conexão e tente de novo.'); throw e; }
+    const job = queue.current.catch(() => {}).then(async () => {
+      try { baseRef.current = await savePlan(planId.current!, next, baseRef.current); }
+      catch (e: any) {
+        if (e instanceof PlanConflictError) {
+          notify('Plano atualizado em outro aparelho', 'Carregamos a versão mais recente. Se a sua última alteração não aparecer, faça de novo.');
+          await reloadRef.current();
+        } else { setPlan(prev); notify('Não foi possível salvar', e?.message ?? 'Verifique sua conexão e tente de novo.'); }
+        throw e;
+      }
+    });
+    queue.current = job;
+    await job;
   }, []);
 
   const reload = useCallback(async () => {
@@ -58,8 +73,9 @@ export function PlanProvider({ children }: { children: ReactNode }) {
     setLoading(true);
     try {
       const stored = await loadActivePlan();
-      if (!stored) { setPlan(null); planId.current = null; return; }
+      if (!stored) { setPlan(null); planId.current = null; baseRef.current = null; return; }
       planId.current = stored.id;
+      baseRef.current = stored.updatedAt;
       const { state, adapted } = autoAdapt(stored.state, today);
       if (state !== stored.state) await commit(state, stored.state).catch(() => {});
       else setPlan(state);
@@ -69,6 +85,7 @@ export function PlanProvider({ children }: { children: ReactNode }) {
     } finally { setLoading(false); setLoadedFor(userId); }
   }, [userId, authLoading, today, commit]);
 
+  reloadRef.current = reload;
   useEffect(() => { reload(); }, [reload]);
 
   /** Busca as corridas no Strava e marca os treinos correspondentes como feitos. Devolve quantos marcou. */
@@ -109,6 +126,7 @@ export function PlanProvider({ children }: { children: ReactNode }) {
     create: async p => {
       await archiveActivePlan();
       planId.current = Crypto.randomUUID();
+      baseRef.current = null;
       await commit(createPlan(p, today), null);
     },
     setStatus: async (id, status, extra) => { if (plan) await commit(setSessionStatus(plan, id, status, extra), plan); },
