@@ -33,7 +33,7 @@ export default function Login() {
     } finally { setBusy(false); }
   }
 
-  const invalid = !email.includes('@') || password.length < 6 || (mode === 'up' && (!name.trim() || !terms || !health));
+  const invalid = !email.includes('@') || password.length < (mode === 'up' ? 8 : 6) || (mode === 'up' && (!name.trim() || !terms || !health));
   return (
     <Screen footer={<Btn label={busy ? 'Aguarde…' : mode === 'in' ? 'Entrar' : 'Criar conta'} onPress={submit} disabled={invalid || busy} />}>
       <View style={{ flexDirection: 'row' }}>
@@ -47,7 +47,7 @@ export default function Login() {
       <View style={{ gap: 16 }}>
         {mode === 'up' ? <Field label="Nome" value={name} onChangeText={setName} autoComplete="name" placeholder="Como quer ser chamado" /> : null}
         <Field label="E-mail" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" placeholder="voce@email.com" />
-        <Field label="Senha" value={password} onChangeText={setPassword} secureTextEntry autoComplete={mode === 'in' ? 'password' : 'new-password'} placeholder="Mínimo de 6 caracteres" />
+        <Field label="Senha" value={password} onChangeText={setPassword} secureTextEntry autoComplete={mode === 'in' ? 'password' : 'new-password'} placeholder={mode === 'up' ? 'Mínimo de 8 caracteres' : 'Sua senha'} />
       </View>
       {mode === 'up' ? <ConsentFields terms={terms} health={health} onTerms={setTerms} onHealth={setHealth} /> : null}
       <T muted size={12} style={{ textAlign: 'center' }}>Seus treinos ficam salvos na sua conta e aparecem em qualquer aparelho.</T>
