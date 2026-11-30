@@ -34,7 +34,7 @@ Pré-requisitos: Node 22+, conta grátis no [Supabase](https://supabase.com), ap
    cd apps/mobile && npx expo install --fix   # alinha as versões com o SDK atual do Expo
    ```
 2. **Criar o banco**: no Supabase, crie um projeto. Em *SQL Editor*, cole e rode, **em ordem**, cada arquivo de
-   `supabase/migrations/`, em ordem de nome (`20261130000000_init.sql`, `20261130120000_trail_terrain.sql`, `20261130180000_feedback_strava.sql`, `20261130200000_zones_tests.sql`, `20261130220000_races.sql`, `20261201000000_consent_conflict.sql`). (Ou, com a CLI: `npx supabase link` e `npx supabase db push`.)
+   `supabase/migrations/`, em ordem de nome (`20261130000000_init.sql`, `20261130120000_trail_terrain.sql`, `20261130180000_feedback_strava.sql`, `20261130200000_zones_tests.sql`, `20261130220000_races.sql`, `20261201000000_consent_conflict.sql`, `20261201100000_strava_activities.sql`). (Ou, com a CLI: `npx supabase link` e `npx supabase db push`.)
 3. **Login por e-mail**: em *Authentication → Sign In / Providers → Email*, deixe ativo.
    Para testar mais rápido, desative "Confirm email"; reative antes de lançar.
 4. **Variáveis**: copie `apps/mobile/.env.example` para `apps/mobile/.env` e preencha URL e *anon key*
@@ -112,6 +112,7 @@ Antes de lançar, troque o botão pelo oficial "Connect with Strava" (guia de ma
 | `sessions` | Treinos: data, tipo, km, D+, passos, status, km real, esforço |
 | `plan_events` | Log de ajustes do treinador ("semana recalibrada", "lesão registrada"…) |
 | `injuries` | Histórico de lesões |
+| `strava_activities` | Corridas do Strava (com trajeto), gravadas pelo webhook/sincronização; o atleta só lê as próprias |
 | `strava_connections` | Tokens do Strava por usuário — sem acesso pelo app (RLS sem políticas), só pela Edge Function |
 
 Todas têm `user_id` e políticas RLS `user_id = auth.uid()`. O app roda o motor e grava o estado inteiro numa

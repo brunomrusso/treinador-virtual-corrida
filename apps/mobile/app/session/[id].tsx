@@ -8,7 +8,8 @@ import {
 import { ElevationProfile, IntensityChart } from '../../src/components/Charts';
 import { statusOf } from '../../src/components/SessionRow';
 import { TerrainPicker } from '../../src/components/TerrainPicker';
-import { Btn, Card, Choice, Display, Field, FieldRow, IconBtn, Label, Notice, Row, Screen, Stat, T, Tag } from '../../src/components/ui';
+import { RouteMap } from '../../src/components/RouteMap';
+import { Btn, Card, Choice, Display, Field, FieldRow, IconBtn, Label, Notice, Row, Screen, Stat, StatGrid, T, Tag } from '../../src/components/ui';
 import { notify } from '../../src/lib/notify';
 import { stravaActivityUrl } from '../../src/lib/strava';
 import { usePlan } from '../../src/state/PlanContext';
@@ -211,15 +212,16 @@ function DoneSummary({ s, profile }: { s: Session; profile: AthleteProfile }) {
         <Display size={17}>Treino feito</Display>
         <T size={12} color={c.accent}>{s.source === 'strava' ? 'via Strava' : 'registrado por você'}</T>
       </Row>
-      <Row>
-        <Stat label="Planejado" value={`${s.km} km`} />
-        <Stat label="Feito" value={`${s.realKm ?? s.km} km`} />
-        {s.realMin ? <Stat label="Tempo" value={fmtDuration(Number(s.realMin))} /> : null}
-        {s.realAvgHr ? <Stat label="FC média" value={`${s.realAvgHr} bpm`} /> : null}
-      </Row>
+      <StatGrid items={[
+        { label: 'Planejado', value: String(s.km), unit: 'km' },
+        { label: 'Feito', value: String(s.realKm ?? s.km), unit: 'km' },
+        ...(s.realMin ? [{ label: 'Tempo', value: fmtDuration(Number(s.realMin)) }] : []),
+        ...(s.realAvgHr ? [{ label: 'FC média', value: String(s.realAvgHr), unit: 'bpm' }] : []),
+      ]} />
       <T muted size={13}>{deltaText}{s.realDplus ? ` · ${s.realDplus} m de subida` : ''}{s.feeling ? ` · ${FEELING_LABEL[s.feeling].toLowerCase()}` : ''}{s.rpe ? ` · esforço ${s.rpe}/10` : ''}</T>
       {s.note ? <T size={13}>“{s.note}”</T> : null}
       {hrCheck(profile, s) ? <Notice tone="warn">{hrCheck(profile, s)!}</Notice> : null}
+      {s.activityIds?.length ? <RouteMap activityIds={s.activityIds} /> : null}
       {s.activityIds?.length ? (
         <Text accessibilityRole="link" onPress={() => Linking.openURL(stravaActivityUrl(s.activityIds![0]))} style={{ color: '#FC4C02', fontFamily: f.semi, fontSize: 13 }}>Ver no Strava</Text>
       ) : null}

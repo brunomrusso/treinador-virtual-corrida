@@ -23,7 +23,9 @@ Prioridade de cima para baixo. Atualizado em 01/12/2026.
 - [ ] Monitoramento de erros (Sentry) no app
 
 ## P2 — Escala e custo
-- [ ] Strava por webhooks (aviso de atividade nova) em vez de consultar ao abrir o app — limite de chamadas do Strava
+- [x] Strava por webhooks: corridas guardadas no banco em tempo real; app só consulta o Strava se a última consulta tiver mais de 6 h
+- [x] Mapa do percurso (trajeto do Strava) no treino feito
+- [ ] Mapa com fundo de ruas (Mapbox/OpenStreetMap) — hoje só o desenho do trajeto
 - [ ] Salvar só semanas/treinos alterados (hoje grava o plano inteiro, com variantes de trail)
 - [ ] Rotina diária no servidor (Edge Function + cron): avaliar semana, sincronizar Strava, disparar notificações
 - [ ] Strava: pedir aprovação para mais de 10 atletas (análise sem prazo garantido)

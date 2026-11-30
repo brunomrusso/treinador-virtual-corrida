@@ -446,3 +446,12 @@ test('persistência: avisos repetidos já gravados são juntados ao carregar', a
   const back = fromRows(r.p_plan, r.p_weeks, r.p_sessions, r.p_events.map((e, i) => ({ ...e, seq: i })));
   assert.equal(back.log.filter(l => l.text === 'X').length, 1);
 });
+
+test('mapa: decodifica o trajeto do Strava e cabe na caixa', async () => {
+  const { decodePolyline, projectRoutes } = await import('../src/index.ts');
+  const pts = decodePolyline('_p~iF~ps|U_ulLnnqC_mqNvxq`@');
+  assert.deepEqual(pts, [[38.5, -120.2], [40.7, -120.95], [43.252, -126.453]]);
+  const [line] = projectRoutes([pts], 300, 180);
+  for (const [x, y] of line) { assert.ok(x >= 0 && x <= 300); assert.ok(y >= 0 && y <= 180); }
+  assert.ok(line[0][1] > line[2][1], 'norte fica para cima');
+});

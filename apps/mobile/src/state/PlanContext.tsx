@@ -5,7 +5,7 @@ import {
   type AthleteProfile, type DoneDetails, type PlanState, type Severity, type Terrain, type Race, type TestInput, type TestKind,
 } from '@tvc/engine';
 import { archiveActivePlan, loadActivePlan, PlanConflictError, recordInjury, savePlan } from '../lib/planRepo';
-import { stravaConnect, stravaDisconnect, stravaStatus, stravaSync, type StravaStatus } from '../lib/strava';
+import { isStale, loadStoredActivities, stravaConnect, stravaDisconnect, stravaStatus, stravaSync, type StravaStatus } from '../lib/strava';
 import { useAuth } from './AuthContext';
 import { notify } from '../lib/notify';
 
@@ -16,7 +16,7 @@ interface PlanValue {
   create: (p: AthleteProfile) => Promise<void>;
   setStatus: (id: string, status: 'pending' | 'done' | 'skipped', extra?: DoneDetails) => Promise<void>;
   strava: StravaStatus | null;
-  syncStrava: (opts?: { silent?: boolean }) => Promise<number>;
+  syncStrava: (opts?: { silent?: boolean; lastSyncAt?: string | null }) => Promise<number>;
   finishStravaConnect: (code: string, scope?: string) => Promise<void>;
   disconnectStrava: () => Promise<void>;
   move: (id: string, toDate: string) => Promise<string | null>;
@@ -89,11 +89,16 @@ export function PlanProvider({ children }: { children: ReactNode }) {
   useEffect(() => { reload(); }, [reload]);
 
   /** Busca as corridas no Strava e marca os treinos correspondentes como feitos. Devolve quantos marcou. */
-  const syncStrava = useCallback(async (opts?: { silent?: boolean }) => {
+  // silent (ao abrir o app): lê as corridas guardadas no banco pelo webhook e só consulta o Strava se a última
+  // consulta foi há mais de 6 h. Manual ("Sincronizar agora"): consulta o Strava direto.
+  const syncStrava = useCallback(async (opts?: { silent?: boolean; lastSyncAt?: string | null }) => {
     const current = planRef.current;
     if (!current || !planId.current) return 0;
     try {
-      const acts = await stravaSync(current.planStart);
+      let acts = opts?.silent ? await loadStoredActivities(current.planStart).catch(() => []) : [];
+      if (!opts?.silent || isStale(opts.lastSyncAt ?? null)) {
+        try { acts = await stravaSync(current.planStart); } catch (e) { if (!opts?.silent) throw e; } // em silêncio, fica com o que já está no banco
+      }
       const latest = planRef.current ?? current;
       const r = matchActivities(latest, acts, today);
       if (r.matched.length) await commit(r.state, latest);
@@ -110,7 +115,7 @@ export function PlanProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!userId || !plan || loading) return;
     let alive = true;
-    stravaStatus().then(st => { if (!alive) return; setStrava(st); if (st.connected) syncStrava({ silent: true }); }).catch(() => {});
+    stravaStatus().then(st => { if (!alive) return; setStrava(st); if (st.connected) syncStrava({ silent: true, lastSyncAt: st.lastSyncAt }); }).catch(() => {});
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, loading, !!plan]);

@@ -36,3 +36,24 @@ export function checkStravaState(state?: string | null) {
 }
 
 export const stravaActivityUrl = (id: number) => `https://www.strava.com/activities/${id}`;
+
+/** Corridas do Strava já guardadas no banco (chegam pelo webhook ou pela sincronização). Não consulta o Strava. */
+export async function loadStoredActivities(since: string): Promise<Activity[]> {
+  const { data, error } = await supabase.from('strava_activities')
+    .select('id, name, sport_type, date, km, moving_min, elev_gain, avg_hr').gte('date', since).order('date');
+  if (error) throw error;
+  return (data ?? []).map(r => ({
+    id: Number(r.id), name: r.name ?? undefined, sportType: r.sport_type, date: r.date, km: Number(r.km),
+    movingMin: r.moving_min, elevGain: r.elev_gain ?? 0, avgHr: r.avg_hr ?? null,
+  }));
+}
+
+/** Trajetos (polyline) das atividades, para desenhar o mapa. */
+export async function loadRoutes(ids: number[]): Promise<string[]> {
+  if (!ids.length) return [];
+  const { data } = await supabase.from('strava_activities').select('id, polyline').in('id', ids);
+  return (data ?? []).map(r => r.polyline).filter((p): p is string => !!p);
+}
+
+/** A última consulta direta ao Strava foi há mais de `hours` horas? (o webhook pode ter perdido algo) */
+export const isStale = (lastSyncAt: string | null, hours = 6) => !lastSyncAt || Date.now() - new Date(lastSyncAt).getTime() > hours * 3600_000;

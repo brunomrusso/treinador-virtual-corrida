@@ -29,6 +29,19 @@ const CLIENT_ID = Deno.env.get('STRAVA_CLIENT_ID');
 const CLIENT_SECRET = Deno.env.get('STRAVA_CLIENT_SECRET');
 const SCOPE = 'read,activity:read_all';
 
+const RUN_TYPES = ['Run', 'TrailRun', 'VirtualRun'];
+
+/** Linha da tabela strava_activities a partir de uma atividade do Strava (só corridas são guardadas). */
+function activityRow(a: Record<string, any>, userId: string, athleteId: number) {
+  return {
+    id: a.id, user_id: userId, athlete_id: athleteId, name: a.name ?? null, sport_type: a.sport_type ?? a.type,
+    date: String(a.start_date_local).slice(0, 10), km: Math.round((a.distance ?? 0) / 10) / 100,
+    moving_min: Math.round((a.moving_time ?? 0) / 60), elev_gain: Math.round(a.total_elevation_gain ?? 0),
+    avg_hr: a.has_heartrate && a.average_heartrate ? Math.round(a.average_heartrate) : null,
+    polyline: a.map?.summary_polyline || a.map?.polyline || null, updated_at: new Date().toISOString(),
+  };
+}
+
 interface Conn { user_id: string; athlete_id: number; athlete_name: string | null; access_token: string; refresh_token: string; expires_at: number; last_sync_at: string | null }
 
 async function tokenRequest(params: Record<string, string>) {
@@ -96,22 +109,28 @@ Deno.serve(async req => {
         const token = await freshToken(conn);
         const after = body.after ? Math.floor(new Date(`${body.after}T00:00:00Z`).getTime() / 1000) - 86400 : Math.floor(Date.now() / 1000) - 45 * 86400;
         const activities: unknown[] = [];
+        const rows: Record<string, unknown>[] = [];
         for (let page = 1; page <= 3; page++) {
           const res = await fetch(`https://www.strava.com/api/v3/athlete/activities?after=${after}&per_page=100&page=${page}`, { headers: { Authorization: `Bearer ${token}` } });
           if (res.status === 401) return json({ error: 'O acesso ao Strava expirou. Conecte de novo.' }, 401);
           if (res.status === 429) return json({ error: 'O Strava pediu uma pausa. Tente daqui a alguns minutos.' }, 429);
           const list = await res.json();
           if (!Array.isArray(list)) throw new Error('Resposta inesperada do Strava');
-          for (const a of list) activities.push({
-            id: a.id, name: a.name, sportType: a.sport_type ?? a.type,
-            date: String(a.start_date_local).slice(0, 10),
-            km: Math.round((a.distance ?? 0) / 100) / 10,
-            movingMin: Math.round((a.moving_time ?? 0) / 60),
-            elevGain: Math.round(a.total_elevation_gain ?? 0),
-            avgHr: a.has_heartrate && a.average_heartrate ? Math.round(a.average_heartrate) : null,
-          });
+          for (const a of list) {
+            activities.push({
+              id: a.id, name: a.name, sportType: a.sport_type ?? a.type,
+              date: String(a.start_date_local).slice(0, 10),
+              km: Math.round((a.distance ?? 0) / 100) / 10,
+              movingMin: Math.round((a.moving_time ?? 0) / 60),
+              elevGain: Math.round(a.total_elevation_gain ?? 0),
+              avgHr: a.has_heartrate && a.average_heartrate ? Math.round(a.average_heartrate) : null,
+            });
+            if (RUN_TYPES.includes(a.sport_type ?? a.type)) rows.push(activityRow(a, user.id, conn.athlete_id));
+          }
           if (list.length < 100) break;
         }
+        // Guarda as corridas no banco (com o trajeto): o app passa a ler de lá
+        if (rows.length) await admin.from('strava_activities').upsert(rows);
         await admin.from('strava_connections').update({ last_sync_at: new Date().toISOString() }).eq('user_id', user.id);
         return json({ activities });
       }
@@ -122,6 +141,7 @@ Deno.serve(async req => {
           try { await fetch('https://www.strava.com/oauth/deauthorize', { method: 'POST', headers: { Authorization: `Bearer ${await freshToken(conn)}` } }); } catch { /* segue mesmo assim */ }
           await admin.from('strava_connections').delete().eq('user_id', user.id);
         }
+        await admin.from('strava_activities').delete().eq('user_id', user.id); // dado do Strava sai junto
         return json({ ok: true });
       }
 

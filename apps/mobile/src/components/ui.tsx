@@ -140,11 +140,31 @@ export function Tag({ type }: { type: keyof typeof typeColor }) {
   return <Text style={{ alignSelf: 'flex-start', fontFamily: f.semi, fontSize: 12, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 99, overflow: 'hidden', color: c.accentInk, backgroundColor: typeColor[type] }}>{typeLabel[type]}</Text>;
 }
 
-export function Stat({ label, value }: { label: string; value: string }) {
+/** Cartão de número. Ocupa a altura toda da linha (cartões vizinhos ficam iguais); rótulo e valor em uma linha. */
+export function Stat({ label, value, unit }: { label: string; value: string; unit?: string }) {
   return (
-    <View style={{ flex: 1, backgroundColor: c.surface2, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 12, gap: 2 }}>
-      <T muted size={11}>{label}</T>
-      <Text style={{ fontFamily: f.displaySemi, fontSize: 17, color: c.ink }}>{value}</Text>
+    <View style={{ flex: 1, alignSelf: 'stretch', minWidth: 0, backgroundColor: c.surface2, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 12, gap: 2, justifyContent: 'center' }}>
+      <Text numberOfLines={1} style={{ fontFamily: f.body, fontSize: 11, lineHeight: 15, color: c.muted }}>{label}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontFamily: f.displaySemi, fontSize: 17, lineHeight: 22, color: c.ink }}>
+        {value}{unit ? <Text style={{ fontFamily: f.body, fontSize: 12, color: c.muted }}> {unit}</Text> : null}
+      </Text>
+    </View>
+  );
+}
+
+/** Grade de cartões de número: até 3 por linha; com 4, fica 2 × 2 — todos do mesmo tamanho. */
+export function StatGrid({ items }: { items: { label: string; value: string; unit?: string }[] }) {
+  const perRow = items.length === 4 ? 2 : Math.min(3, items.length);
+  const rows: typeof items[] = [];
+  for (let i = 0; i < items.length; i += perRow) rows.push(items.slice(i, i + perRow));
+  return (
+    <View style={{ gap: 8 }}>
+      {rows.map((r, i) => (
+        <View key={i} style={{ flexDirection: 'row', alignItems: 'stretch', gap: 8 }}>
+          {r.map(it => <Stat key={it.label} {...it} />)}
+          {r.length < perRow ? Array.from({ length: perRow - r.length }, (_, k) => <View key={`e${k}`} style={{ flex: 1 }} />) : null}
+        </View>
+      ))}
     </View>
   );
 }
