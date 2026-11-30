@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "Treinador Virtual de Corrida",
+    "slug": "treinador-virtual-corrida",
+    "scheme": "tvc",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": { "supportsTablet": false, "bundleIdentifier": "com.brunomrusso.tvc" },
+    "android": { "package": "com.brunomrusso.tvc" },
+    "web": { "bundler": "metro", "output": "single" },
+    "plugins": ["expo-router"],
+    "experiments": { "typedRoutes": false }
+  }
+}

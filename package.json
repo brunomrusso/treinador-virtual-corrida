@@ -1,0 +1,10 @@
+{
+  "name": "treinador-virtual-corrida",
+  "private": true,
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "test": "npm test -w @tvc/engine",
+    "typecheck": "npm run typecheck -w @tvc/engine",
+    "mobile": "npm run start -w @tvc/mobile"
+  }
+}

@@ -1,0 +1,114 @@
+import type { AthleteProfile, ISODate, Level } from './types.ts';
+import { diffDays, mondayOf } from './dates.ts';
+import { fmtTime, paceAt, parseTime, predictTime, vdotFrom } from './pace.ts';
+
+export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+/** Arredonda para 0,5 km */
+export const half = (v: number) => Math.round(v * 2) / 2;
+
+const LV: Record<Level, 0 | 1 | 2> = { ini: 0, int: 1, adv: 2 };
+export const DEFAULT_VDOT: Record<Level, number> = { ini: 30, int: 40, adv: 50 };
+export const DEFAULT_VOLUME: Record<Level, number> = { ini: 8, int: 25, adv: 45 };
+type Ref = 5 | 10 | 21.1 | 42.2;
+const PEAK: Record<Ref, [number, number, number]> = { 5: [20, 35, 55], 10: [25, 45, 65], 21.1: [35, 55, 75], 42.2: [45, 70, 95] };
+const MAX_LONG: Record<Ref, number> = { 5: 12, 10: 16, 21.1: 22, 42.2: 34 };
+const TAPER: Record<Ref, number> = { 5: 1, 10: 1, 21.1: 2, 42.2: 3 };
+const MIN_WEEKS: Record<Ref, number> = { 5: 4, 10: 6, 21.1: 8, 42.2: 12 };
+export const PHASES = ['Base', 'Construção', 'Específico', 'Polimento'] as const;
+
+export interface Paces { E: [number, number]; M: number; T: number; I: number; R: number; P: number }
+export interface AthleteModel {
+  vdot: number; trail: boolean; raceKm: number; dplus: number; effortKm: number; ref: Ref;
+  predicted: number; goalMin: number | null; paces: Paces; peak: number; maxLong: number;
+  taper: number; minWeeks: number; growth: number; dplusPerKm: number;
+}
+
+export function athleteModel(p: AthleteProfile): AthleteModel {
+  const rt = parseTime(p.recentTime), rd = Number(p.recentDist);
+  const vdot = rt && rd ? clamp(vdotFrom(rd, rt), 22, 80) : DEFAULT_VDOT[p.level];
+  const trail = p.mode === 'trail';
+  const raceKm = trail ? Number(p.trailKm) : Number(p.goalDist);
+  const dplus = trail ? Number(p.trailDplus) || 0 : 0;
+  const effortKm = raceKm + dplus / 100; // km-esforço: 100 m D+ ≈ 1 km plano
+  const ref: Ref = trail ? (raceKm <= 25 ? 21.1 : 42.2) : (Number(p.goalDist) as Ref);
+  const predicted = predictTime(vdot, trail ? effortKm : raceKm) * (trail ? 1.12 : 1);
+  const goalMin = parseTime(p.goalTime);
+  const P = (goalMin || predicted) / (trail ? effortKm : raceKm);
+  const paces: Paces = { E: [paceAt(vdot, 0.74), paceAt(vdot, 0.65)], M: paceAt(vdot, 0.82), T: paceAt(vdot, 0.88), I: paceAt(vdot, 0.975), R: paceAt(vdot, 1.05), P };
+  let peak = PEAK[ref][LV[p.level]];
+  if (trail && raceKm > 50) peak = [55, 75, 95][LV[p.level]];
+  peak = Math.min(peak, p.daysPerWeek * [11, 15, 19][LV[p.level]]);
+  const maxLong = trail ? Math.min(Math.max(14, raceKm * 0.7), 40) : MAX_LONG[ref];
+  const taper = trail ? (raceKm <= 30 ? 2 : 3) : TAPER[ref];
+  const minWeeks = (trail ? (raceKm <= 25 ? 8 : 12) : MIN_WEEKS[ref]) + (p.level === 'ini' ? 4 : 0);
+  let growth = [0.07, 0.08, 0.1][LV[p.level]];
+  if (p.recentInjury) growth -= 0.02;
+  return { vdot, trail, raceKm, dplus, effortKm, ref, predicted, goalMin, paces, peak, maxLong, taper, minWeeks, growth, dplusPerKm: raceKm ? dplus / raceKm : 0 };
+}
+
+export function suggestLevel(p: Pick<AthleteProfile, 'weeklyKm' | 'years'>): Level {
+  const k = Number(p.weeklyKm) || 0, y = Number(p.years) || 0;
+  return k >= 40 || (y >= 3 && k >= 30) ? 'adv' : k >= 15 || y >= 1 ? 'int' : 'ini';
+}
+
+export function planWarnings(p: AthleteProfile, m: AthleteModel, start: ISODate): string[] {
+  const w: string[] = [];
+  const weeks = diffDays(mondayOf(start), mondayOf(p.raceDate)) / 7 + 1;
+  if (weeks < m.minWeeks) w.push(`Faltam só ${weeks} semanas — para esse objetivo o ideal seriam ${m.minWeeks}+. O plano será comprimido; priorize completar bem a prova.`);
+  if (m.goalMin && !m.trail) {
+    const pred = predictTime(m.vdot, m.raceKm), gap = 1 - m.goalMin / pred;
+    if (gap > 0.07) w.push(`Sua meta é ${Math.round(gap * 100)}% mais rápida que a previsão pelo seu histórico (${fmtTime(pred)}). O plano usa a meta como ritmo de prova, mas os treinos-base usam seu nível atual.`);
+  }
+  if (p.level === 'ini' && m.ref >= 42.2 && (Number(p.weeklyKm) || 0) < 20) w.push('Maratona ou ultra como primeira prova longa é um salto grande. Considere uma meia antes.');
+  return w;
+}
+
+export interface Slot { d: number; role: 'long' | 'q' | 'e' }
+
+/** Escolhe os dias de treino entre os disponíveis, espaçando ao máximo, e define o papel de cada um. */
+export function weekLayout(p: AthleteProfile): Slot[] {
+  const avail = [...new Set(p.availDays.map(Number))].sort((a, b) => a - b);
+  const longDay = avail.includes(p.longDay) ? p.longDay : avail[avail.length - 1];
+  const others = avail.filter(d => d !== longDay);
+  const k = Math.min(p.daysPerWeek - 1, others.length);
+  const combos: number[][] = [];
+  const rec = (s: number, cur: number[]) => {
+    if (cur.length === k) { combos.push([...cur]); return; }
+    for (let i = s; i < others.length; i++) { cur.push(others[i]); rec(i + 1, cur); cur.pop(); }
+  };
+  rec(0, []);
+  let best: number[] = [], bestScore = -Infinity;
+  for (const c of combos) {
+    const days = [...c, longDay].sort((a, b) => a - b);
+    let minGap = 7, sq = 0;
+    for (let i = 0; i < days.length; i++) {
+      const gap = ((days[(i + 1) % days.length] - days[i] + 7) % 7) || 7;
+      minGap = Math.min(minGap, gap); sq += gap * gap;
+    }
+    const score = minGap * 100 - sq;
+    if (score > bestScore) { bestScore = score; best = c; }
+  }
+  const off = (d: number) => (d - longDay + 7) % 7;
+  const o = [...best].sort((a, b) => off(a) - off(b));
+  const n = o.length + 1;
+  const qCount = p.level === 'ini' || n < 5 ? 1 : 2;
+  let qd: number[] = [];
+  if (o.length && qCount === 1) qd = [o.reduce((b, d) => (Math.abs(off(d) - 3.5) < Math.abs(off(b) - 3.5) ? d : b), o[0])];
+  if (qCount === 2) {
+    let bs = -1;
+    for (let i = 0; i < o.length; i++) for (let j = i + 1; j < o.length; j++) {
+      const a = off(o[i]), b = off(o[j]), s = Math.min(a, b - a, 7 - b);
+      if (s > bs) { bs = s; qd = [o[i], o[j]]; }
+    }
+  }
+  const slots: Slot[] = [{ d: longDay, role: 'long' }, ...o.map(d => ({ d, role: (qd.includes(d) ? 'q' : 'e') as Slot['role'] }))];
+  return slots.sort((a, b) => a.d - b.d);
+}
+
+export function phaseOf(i: number, N: number, taper: number): 0 | 1 | 2 | 3 {
+  if (i >= N - taper) return 3;
+  const B = N - taper;
+  if (B < 4) return 2;
+  const pos = i / B;
+  return pos < 0.35 ? 0 : pos < 0.7 ? 1 : 2;
+}
