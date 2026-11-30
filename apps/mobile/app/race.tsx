@@ -53,7 +53,7 @@ export default function RaceForm() {
         await changeProfile({
           ...p!, raceName: race.name || undefined, mode: race.mode, raceDate: date, goalTime: race.goalTime,
           ...(race.mode === 'road' ? { goalDist: km, trailKm: undefined, trailDplus: undefined } : { trailKm: km, trailDplus: race.dplus ?? 0 }),
-        });
+        }, 'Prova alvo atualizada: o plano foi recalculado até a nova prova.');
       } else await saveRace(race);
       back();
     } finally { setBusy(false); }

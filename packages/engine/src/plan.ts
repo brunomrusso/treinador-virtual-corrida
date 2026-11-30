@@ -46,7 +46,9 @@ export function regenerate(st: PlanState, today: ISODate, reason?: { kind: 'adap
     }
     merged.push(nw);
   }
-  const next: PlanState = { ...st, revision, weeks: merged, log: reason ? [{ date: today, ...reason }, ...st.log] : st.log };
+  // O mesmo aviso no mesmo dia aparece uma vez só (ex.: salvar o perfil duas vezes)
+  const log = reason ? [{ date: today, ...reason }, ...st.log.filter(l => !(l.date === today && l.text === reason.text))] : st.log;
+  const next: PlanState = { ...st, revision, weeks: merged, log };
   return next;
 }
 
@@ -151,8 +153,8 @@ export function endInjury(st: PlanState, today: ISODate): PlanState {
 }
 
 /** Atualiza rotina/prova e recalcula o futuro. */
-export function updateProfile(st: PlanState, today: ISODate, profile: AthleteProfile): PlanState {
-  const s = regenerate({ ...st, profile }, today, { kind: 'adapted', text: 'Você mudou rotina ou prova: o restante do plano foi recalculado.' });
+export function updateProfile(st: PlanState, today: ISODate, profile: AthleteProfile, message?: string): PlanState {
+  const s = regenerate({ ...st, profile }, today, { kind: 'adapted', text: message ?? 'Você mudou rotina ou prova: o restante do plano foi recalculado.' });
   return { ...s, warnings: planWarnings(profile, athleteModel(profile), st.planStart) };
 }
 

@@ -30,7 +30,7 @@ export default function Profile() {
   async function save() {
     if (err) return;
     setBusy(true);
-    try { await changeProfile({ ...plan!.profile, ...pickRoutine(draft!) }); router.navigate('/'); } finally { setBusy(false); }
+    try { await changeProfile({ ...plan!.profile, ...pickRoutine(draft!) }, 'Rotina atualizada: os treinos daqui para frente foram reorganizados nos novos dias.'); router.navigate('/'); } finally { setBusy(false); }
   }
   const injActive = plan.injury && plan.injury.returnDate > today;
 

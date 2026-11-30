@@ -45,7 +45,7 @@ export default function ZonesScreen() {
 
   return (
     <Screen footer={<Btn label={busy ? 'Salvando…' : 'Salvar zonas'} disabled={busy || !timeOk || hrMissing}
-      onPress={async () => { setBusy(true); try { await changeProfile(draft); back(); } finally { setBusy(false); } }} />}>
+      onPress={async () => { setBusy(true); try { await changeProfile(draft, 'Zonas de treino atualizadas: os alvos dos próximos treinos já seguem os novos valores.'); back(); } finally { setBusy(false); } }} />}>
       <Row><IconBtn icon="back" label="Voltar" onPress={back} /></Row>
       <View style={{ gap: 6 }}>
         <Display size={28}>Zonas de treino</Display>

@@ -23,7 +23,7 @@ interface PlanValue {
   setTerrain: (id: string, terrain: Terrain) => Promise<void>;
   injury: (input: { severity: Severity; days: number; area?: string }) => Promise<void>;
   recovered: () => Promise<void>;
-  changeProfile: (p: AthleteProfile) => Promise<void>;
+  changeProfile: (p: AthleteProfile, message?: string) => Promise<void>;
   saveRace: (race: Race) => Promise<void>;
   removeRace: (id: string) => Promise<void>;
   submitTest: (sessionId: string, kind: TestKind, input: TestInput, apply: boolean) => Promise<void>;
@@ -127,7 +127,7 @@ export function PlanProvider({ children }: { children: ReactNode }) {
       if (next.injury) recordInjury(planId.current!, next.injury).catch(() => {});
     },
     recovered: async () => { if (plan) await commit(endInjury(plan, today), plan); },
-    changeProfile: async p => { if (plan) await commit(updateProfile(plan, today, p), plan); },
+    changeProfile: async (p, message) => { if (plan) await commit(updateProfile(plan, today, p, message), plan); },
     saveRace: async race => { if (plan) await commit(saveRaceFn(plan, today, race), plan); },
     removeRace: async id => { if (plan) await commit(removeRaceFn(plan, today, id), plan); },
     submitTest: async (sessionId, kind, input, apply) => {

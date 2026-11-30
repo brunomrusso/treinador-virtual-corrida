@@ -428,3 +428,12 @@ test('provas: avisos de prova B perto da alvo', async () => {
   assert.ok(raceWarnings(half, { id: 'a', name: '', date: '2027-04-04', mode: 'road', km: 10, priority: 'B' }).some(w => /polimento/.test(w)));
   assert.equal(raceWarnings(half, { id: 'a', name: '', date: '2027-02-04', mode: 'road', km: 10, priority: 'B' }).length, 0);
 });
+
+test('ajustes do treinador: o mesmo aviso no mesmo dia não se repete', () => {
+  let p = createPlan(half, TODAY);
+  p = updateProfile(p, TODAY, { ...p.profile, daysPerWeek: 3 });
+  p = updateProfile(p, TODAY, { ...p.profile, daysPerWeek: 3 });
+  assert.equal(p.log.filter(l => /rotina ou prova/.test(l.text)).length, 1);
+  p = updateProfile(p, TODAY, p.profile, 'Zonas atualizadas.');
+  assert.equal(p.log[0].text, 'Zonas atualizadas.');
+});
