@@ -9,6 +9,8 @@ const TAPER_CURVE: Record<number, number[]> = { 1: [0.5], 2: [0.7, 0.45], 3: [0.
 const INJ_FACTOR = { leve: 0.8, moderada: 0.65, grave: 0.5 } as const;
 const INJ_NO_QUALITY_WEEKS = { leve: 0, moderada: 1, grave: 2 } as const;
 const r10 = (v: number) => Math.round(v / 10) * 10;
+/** Em ultras o longão pesa mais no volume, crescendo na fase específica (o "tempo de pé" é o que mais conta). */
+const ultraLongShare = (raceKm: number, phase: number) => (raceKm > 50 ? [0.4, 0.45, 0.5, 0.45] : [0.38, 0.4, 0.42, 0.4])[phase];
 
 export interface GenerateContext {
   planStart: ISODate;
@@ -42,7 +44,7 @@ export function generateWeeks(p: AthleteProfile, ctx: GenerateContext): Generate
 
   const peak = Math.max(m.peak, Math.min(ctx.startVolume, m.peak * 1.15));
   let build = ctx.startVolume, maxBuild = ctx.startVolume;
-  let longBase = Math.max(Number(p.longestKm) || 0, ctx.startVolume * 0.35, 4);
+  let longBase = Math.max(m.longStart, ctx.startVolume * 0.35, 4);
   const weeks: Week[] = [];
 
   for (let i = k; i < N; i++) {
@@ -57,7 +59,10 @@ export function generateWeeks(p: AthleteProfile, ctx: GenerateContext): Generate
       if (inj && i === retW) build = Math.max(6, ctx.startVolume * injFactor);
       else if (i > k) {
         if (i % 4 === 3 && N - taper - i > 1 && !(inj && i - retW < 3)) recovery = true;
-        else build = Math.min(peak, build + Math.max(build * m.growth, 1.5));
+        else {
+          const g = m.returning && build < m.returnTarget ? m.returnGrowth : m.growth;
+          build = Math.min(peak, build + Math.max(build * g, m.minStep));
+        }
       }
       vol = recovery ? build * 0.75 : build;
       maxBuild = Math.max(maxBuild, build);
@@ -80,8 +85,8 @@ export function generateWeeks(p: AthleteProfile, ctx: GenerateContext): Generate
     };
 
     if (vol > 0) {
-      const longCap = Math.min(m.maxLong, longBase + 1.5 * (i - k + 1));
-      let longKm = half(clamp(vol * Math.max(LONG_SHARE[n] ?? 0.3, m.ref >= 42.2 ? 0.32 : 0, m.trail && m.raceKm > 30 ? 0.4 : 0), 3, longCap));
+      const longCap = Math.min(m.maxLong, longBase + m.longStep * (i - k + 1));
+      let longKm = half(clamp(vol * Math.max(LONG_SHARE[n] ?? 0.3, m.ref >= 42.2 ? 0.32 : 0, m.trail && m.raceKm > 30 ? ultraLongShare(m.raceKm, phase) : 0), 3, longCap));
       if (recovery) longKm = half(longKm * 0.8);
       let used = longKm, rot = 0;
       const qs = new Map<number, Workout>();

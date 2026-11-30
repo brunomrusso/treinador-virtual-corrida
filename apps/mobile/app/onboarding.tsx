@@ -18,7 +18,7 @@ export default function Onboarding() {
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
   const [f, setF] = useState({
-    years: '', weeklyKm: '', longestKm: '', recentDist: 10, recentTime: '', recentInjury: false, level: 'int' as Level,
+    years: '', weeklyKm: '', longestKm: '', returning: false, pastWeeklyKm: '', monthsOff: '', longestEverKm: '', recentDist: 10, recentTime: '', recentInjury: false, level: 'int' as Level,
     mode: 'road' as 'road' | 'trail', goalDist: 21.1, trailKm: '', trailDplus: '', raceName: '',
     raceDateBR: isoToBR(addDays(toISO(new Date()), 112)), goalTime: '',
     daysPerWeek: 4, availDays: [1, 3, 5, 6], longDay: 6, release: 'weekly' as 'weekly' | 'monthly',
@@ -28,7 +28,8 @@ export default function Onboarding() {
   const raceDate = brToISO(f.raceDateBR);
 
   const profile = useMemo<AthleteProfile | null>(() => raceDate ? ({
-    level: f.level, years: num(f.years), weeklyKm: num(f.weeklyKm), longestKm: num(f.longestKm),
+    level: f.level, years: num(f.years), weeklyKm: num(f.weeklyKm), longestKm: num(f.longestKm), longestEverKm: num(f.longestEverKm),
+    ...(f.returning ? { pastWeeklyKm: num(f.pastWeeklyKm), monthsOff: num(f.monthsOff) } : {}),
     recentDist: f.recentTime ? f.recentDist : undefined, recentTime: f.recentTime || undefined, recentInjury: f.recentInjury,
     mode: f.mode, goalDist: f.mode === 'road' ? f.goalDist : undefined, trailKm: num(f.trailKm), trailDplus: num(f.trailDplus),
     raceName: f.raceName.trim() || undefined, raceDate, goalTime: f.goalTime || undefined,
@@ -38,6 +39,7 @@ export default function Onboarding() {
 
   const error = (() => {
     if (step === 0 && f.recentTime && !parseTime(f.recentTime)) return 'Tempo da prova recente no formato mm:ss ou h:mm:ss.';
+    if (step === 0 && f.returning && !(Number(f.pastWeeklyKm) > 0)) return 'Informe quantos km por semana você corria antes da pausa.';
     if (step === 1) {
       if (f.mode === 'trail' && !(Number(f.trailKm) > 0)) return 'Informe a distância da prova de trail.';
       if (!raceDate) return 'Data da prova no formato DD/MM/AAAA.';
@@ -56,7 +58,7 @@ export default function Onboarding() {
     try { await create(profile); } finally { setBusy(false); }
   }
 
-  const suggested = suggestLevel({ weeklyKm: num(f.weeklyKm), years: num(f.years) });
+  const suggested = suggestLevel({ weeklyKm: num(f.weeklyKm), years: num(f.years), pastWeeklyKm: f.returning ? num(f.pastWeeklyKm) : undefined });
   return (
     <Screen header={<Band trail={f.mode === 'trail'} kicker={`Passo ${step + 1} de 4`} title={STEPS[step]} />}>
       <Card>
@@ -66,7 +68,18 @@ export default function Onboarding() {
             <Field label="Km por semana" value={f.weeklyKm} onChangeText={v => up({ weeklyKm: v })} keyboardType="decimal-pad" placeholder="ex.: 25" />
             <Field label="Maior treino do mês (km)" value={f.longestKm} onChangeText={v => up({ longestKm: v })} keyboardType="decimal-pad" placeholder="ex.: 12" />
           </FieldRow>
-          <P muted small style={{ marginTop: 6 }}>Km por semana: média das últimas 4 semanas (0 se está começando).</P>
+          <P muted small style={{ marginTop: 6 }}>Km por semana: média das últimas 4 semanas (0 se está parado ou começando).</P>
+          <Field label="Maior distância que já completou (km)" value={f.longestEverKm} onChangeText={v => up({ longestEverKm: v })} keyboardType="decimal-pad" placeholder="ex.: 42" hint="Treino ou prova, em qualquer época." />
+          <Row style={{ marginTop: 16, justifyContent: 'space-between', flexWrap: 'nowrap' }}>
+            <P style={{ flex: 1 }}>Estou voltando de uma pausa (corria bem mais do que agora)</P>
+            <Switch value={f.returning} onValueChange={v => up({ returning: v })} />
+          </Row>
+          {f.returning ? (
+            <FieldRow>
+              <Field label="Km por semana antes da pausa" value={f.pastWeeklyKm} onChangeText={v => up({ pastWeeklyKm: v })} keyboardType="decimal-pad" placeholder="ex.: 50" />
+              <Field label="Meses parado" value={f.monthsOff} onChangeText={v => up({ monthsOff: v })} keyboardType="number-pad" placeholder="ex.: 3" />
+            </FieldRow>
+          ) : null}
           <Label>Prova ou teste recente (opcional, define seus ritmos)</Label>
           <Chips options={[[5, '5 km'], [10, '10 km'], [21.1, '21 km'], [42.2, '42 km']]} value={f.recentDist} onChange={v => up({ recentDist: v })} />
           <Field label="Tempo" value={f.recentTime} onChangeText={v => up({ recentTime: v })} placeholder="ex.: 52:30" />

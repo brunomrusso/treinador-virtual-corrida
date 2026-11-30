@@ -208,3 +208,21 @@ test('trail: aviso quando o longão cai em dia sem trilha', () => {
 test('rua: planos de rua não ganham variantes de terreno', () => {
   assert.ok(all(createPlan(half, TODAY)).every(s => !s.variants && !s.terrain));
 });
+
+test('retomada: corredor experiente parado recomeça baixo, sobe rápido e chega a longões de ultra', () => {
+  const base: AthleteProfile = { level: 'int', years: 10, weeklyKm: 0, mode: 'trail', trailKm: 55, trailDplus: 2000, raceDate: '2027-04-10',
+    daysPerWeek: 4, availDays: [0, 1, 3, 5, 6], longDay: 5, release: 'weekly', trailDays: [5, 6], treadmill: true };
+  const cold = createPlan(base, TODAY);
+  const back = createPlan({ ...base, pastWeeklyKm: 50, longestEverKm: 42, monthsOff: 3 }, TODAY);
+  const maxLong = (p: ReturnType<typeof createPlan>) => Math.max(...all(p).filter(s => s.type === 'long').map(s => s.km));
+  assert.ok(back.weeks[0].target <= 25, 'recomeça com cautela');
+  assert.ok(maxLong(back) >= 33, `longão máximo ${maxLong(back)}`);
+  assert.ok(maxLong(back) > maxLong(cold));
+  assert.ok(back.warnings.some(w => /Retomada/.test(w)));
+  assert.ok(!back.warnings.some(w => /pouca margem/.test(w)));
+});
+
+test('retomada: quem não parou não é tratado como retomada', () => {
+  const p = createPlan({ ...half, pastWeeklyKm: 32 }, TODAY);
+  assert.ok(!p.warnings.some(w => /Retomada/.test(w)));
+});

@@ -21,6 +21,11 @@ export interface AthleteModel {
   vdot: number; trail: boolean; raceKm: number; dplus: number; effortKm: number; ref: Ref;
   predicted: number; goalMin: number | null; paces: Paces; peak: number; maxLong: number;
   taper: number; minWeeks: number; growth: number; dplusPerKm: number;
+  /** Corredor com histórico voltando de pausa: começa baixo e sobe mais rápido até perto do volume habitual */
+  returning: boolean; returnGrowth: number; returnTarget: number; minStep: number;
+  /** Ponto de partida e crescimento semanal do longão */
+  longStart: number; longStep: number;
+  startVolume: number;
 }
 
 export function athleteModel(p: AthleteProfile): AthleteModel {
@@ -37,17 +42,32 @@ export function athleteModel(p: AthleteProfile): AthleteModel {
   const paces: Paces = { E: [paceAt(vdot, 0.74), paceAt(vdot, 0.65)], M: paceAt(vdot, 0.82), T: paceAt(vdot, 0.88), I: paceAt(vdot, 0.975), R: paceAt(vdot, 1.05), P };
   let peak = PEAK[ref][LV[p.level]];
   if (trail && raceKm > 50) peak = [55, 75, 95][LV[p.level]];
-  peak = Math.min(peak, p.daysPerWeek * [11, 15, 19][LV[p.level]]);
-  const maxLong = trail ? Math.min(Math.max(14, raceKm * 0.7), 40) : MAX_LONG[ref];
+  const years = Number(p.years) || 0, past = Number(p.pastWeeklyKm) || 0, now = Number(p.weeklyKm) || 0;
+  const experienced = years >= 5 || past >= 40;
+  peak = Math.min(peak, p.daysPerWeek * ([11, 15, 19][LV[p.level]] + (experienced ? 3 : 0)));
+  // Com histórico, o pico pode chegar perto do volume que a pessoa já sustentou
+  if (past) peak = Math.max(peak, Math.min(past, p.daysPerWeek * 22));
+  let maxLong = trail ? Math.min(Math.max(14, raceKm * 0.7), 40) : MAX_LONG[ref];
+  if (!trail && p.level === 'adv' && ref >= 42.2) maxLong = 35;
   const taper = trail ? (raceKm <= 30 ? 2 : 3) : TAPER[ref];
   const minWeeks = (trail ? (raceKm <= 25 ? 8 : 12) : MIN_WEEKS[ref]) + (p.level === 'ini' ? 4 : 0);
   let growth = [0.07, 0.08, 0.1][LV[p.level]];
   if (p.recentInjury) growth -= 0.02;
-  return { vdot, trail, raceKm, dplus, effortKm, ref, predicted, goalMin, paces, peak, maxLong, taper, minWeeks, growth, dplusPerKm: raceKm ? dplus / raceKm : 0 };
+  const months = Number(p.monthsOff) || 0;
+  const returning = past > Math.max(now * 1.5, now + 10);
+  const keep = months <= 1 ? 0.6 : months <= 3 ? 0.4 : months <= 6 ? 0.3 : 0.25; // fração do volume habitual para recomeçar
+  const startVolume = Math.min(45, Math.max(8, now || (past ? 0 : DEFAULT_VOLUME[p.level]), returning ? past * keep : 0));
+  const longestEver = Number(p.longestEverKm) || 0;
+  const longStart = Math.max(Number(p.longestKm) || 0, startVolume * 0.35, returning ? Math.min(longestEver, maxLong) * 0.45 : 0, 4);
+  return {
+    vdot, trail, raceKm, dplus, effortKm, ref, predicted, goalMin, paces, peak, maxLong, taper, minWeeks, growth, dplusPerKm: raceKm ? dplus / raceKm : 0,
+    returning, returnGrowth: months > 6 ? 0.12 : 0.15, returnTarget: past * 0.8, minStep: returning ? 3 : 1.5,
+    longStart, longStep: returning || experienced ? 2.5 : 1.5, startVolume,
+  };
 }
 
-export function suggestLevel(p: Pick<AthleteProfile, 'weeklyKm' | 'years'>): Level {
-  const k = Number(p.weeklyKm) || 0, y = Number(p.years) || 0;
+export function suggestLevel(p: Pick<AthleteProfile, 'weeklyKm' | 'years' | 'pastWeeklyKm'>): Level {
+  const k = Math.max(Number(p.weeklyKm) || 0, Number(p.pastWeeklyKm) || 0), y = Number(p.years) || 0;
   return k >= 40 || (y >= 3 && k >= 30) ? 'adv' : k >= 15 || y >= 1 ? 'int' : 'ini';
 }
 
@@ -59,6 +79,7 @@ export function planWarnings(p: AthleteProfile, m: AthleteModel, start: ISODate)
     const pred = predictTime(m.vdot, m.raceKm), gap = 1 - m.goalMin / pred;
     if (gap > 0.07) w.push(`Sua meta é ${Math.round(gap * 100)}% mais rápida que a previsão pelo seu histórico (${fmtTime(pred)}). O plano usa a meta como ritmo de prova, mas os treinos-base usam seu nível atual.`);
   }
+  if (m.returning) w.push(`Retomada: como você já tem base, o plano recomeça em ~${Math.round(m.startVolume)} km/semana e sobe mais rápido nas primeiras semanas, até perto do seu volume habitual. Se sentir dor ou cansaço fora do normal, segure a progressão.`);
   if (m.trail && p.trailDays && !p.trailDays.includes(p.longDay)) w.push('Seu longão cai num dia sem acesso à trilha. Dá para fazer na esteira ou na rua, mas, se puder, faça o longão no dia em que vai à trilha: é o treino que mais se beneficia do terreno.');
   if (m.trail && p.trailDays && p.trailDays.length === 0 && !p.treadmill) w.push('Sem trilha nem esteira, as subidas virão de ladeiras e escadarias. Funciona, mas tente ao menos um treino por mês em trilha antes da prova.');
   if (p.level === 'ini' && m.ref >= 42.2 && (Number(p.weeklyKm) || 0) < 20) w.push('Maratona ou ultra como primeira prova longa é um salto grande. Considere uma meia antes.');

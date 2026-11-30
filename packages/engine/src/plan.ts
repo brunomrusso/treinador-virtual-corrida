@@ -1,6 +1,6 @@
 import type { AthleteProfile, Injury, ISODate, PlanState, Severity, Terrain, Week } from './types.ts';
 import { addDays, diffDays, fmtShort, mondayOf, weekEnd } from './dates.ts';
-import { athleteModel, DEFAULT_VOLUME, half, planWarnings } from './model.ts';
+import { athleteModel, half, planWarnings } from './model.ts';
 import { generateWeeks } from './generate.ts';
 
 export const weekPlannedKm = (w: Week) => w.sessions.reduce((a, s) => a + (s.type === 'race' ? 0 : s.km), 0);
@@ -9,7 +9,7 @@ export const currentWeek = (st: PlanState, today: ISODate) => st.weeks.find(w =>
 
 /** Cria o plano inicial do atleta. */
 export function createPlan(profile: AthleteProfile, today: ISODate): PlanState {
-  const startVolume = Math.max(8, Number(profile.weeklyKm) || DEFAULT_VOLUME[profile.level]);
+  const startVolume = athleteModel(profile).startVolume;
   const { weeks, model } = generateWeeks(profile, { planStart: today, from: today, startVolume, revision: 0 });
   const warnings = planWarnings(profile, model, today);
   const longMax = Math.max(0, ...weeks.flatMap(w => w.sessions).filter(s => s.type === 'long').map(s => s.km));

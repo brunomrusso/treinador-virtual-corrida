@@ -20,6 +20,12 @@ export interface AthleteProfile {
   recentDist?: number;
   recentTime?: string;
   recentInjury?: boolean;
+  /** Volume semanal habitual antes de uma pausa (km). Para quem tem histórico e está voltando. */
+  pastWeeklyKm?: number;
+  /** Maior distância que já completou (treino ou prova), km */
+  longestEverKm?: number;
+  /** Há quantos meses está parado ou com volume bem abaixo do habitual */
+  monthsOff?: number;
   mode: Mode;
   /** Rua: 5 | 10 | 21.1 | 42.2 */
   goalDist?: number;
