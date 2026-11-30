@@ -11,6 +11,7 @@ import { isoToBR, RoutineFields, routineError } from '../../src/components/Routi
 import { Btn, Card, Display, Field, FieldRow, Label, Notice, Row, Screen, Stat, T, TextLink } from '../../src/components/ui';
 import { confirmAction, notify } from '../../src/lib/notify';
 import { startStravaConnect } from '../../src/lib/strava';
+import { ConnectWithStrava, PoweredByStrava } from '../../src/components/StravaBrand';
 import { useAuth } from '../../src/state/AuthContext';
 import { usePlan } from '../../src/state/PlanContext';
 import { c } from '../../src/theme';
@@ -86,9 +87,10 @@ export default function Profile() {
           <T muted size={13}>Suas corridas do Strava marcam os treinos como feitos automaticamente, com km, tempo e subida reais.</T>
           <Btn label={syncing ? 'Sincronizando…' : 'Sincronizar agora'} kind="secondary" disabled={syncing} onPress={async () => { setSyncing(true); try { await syncStrava(); } finally { setSyncing(false); } }} />
           <Btn label="Desconectar Strava" kind="ghost" onPress={() => confirmAction('Desconectar o Strava?', 'Os treinos já importados continuam no seu histórico.', 'Desconectar', disconnectStrava)} />
+          <PoweredByStrava />
         </> : <>
           <T muted size={13}>Conecte para que suas corridas (de qualquer relógio que envia ao Strava) marquem os treinos como feitos sozinhas.</T>
-          <Btn label="Conectar com o Strava" onPress={() => startStravaConnect().catch(e => notify('Strava', e?.message ?? ''))} style={{ backgroundColor: '#FC4C02' }} textColor="#FFFFFF" />
+          <ConnectWithStrava onPress={() => startStravaConnect().catch(e => notify('Strava', e?.message ?? ''))} />
         </>}
       </Card>
 

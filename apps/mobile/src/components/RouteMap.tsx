@@ -44,7 +44,6 @@ export function RouteMap({ activityIds, height = 190 }: { activityIds: number[];
       <View style={{ flexDirection: 'row', gap: 14 }}>
         <Legend color={c.easy} label="Início" />
         <Legend color={c.accent} label="Fim" ring />
-        <Text style={{ marginLeft: 'auto', fontFamily: f.body, fontSize: 11, color: c.muted }}>Percurso via Strava</Text>
       </View>
     </View>
   );
