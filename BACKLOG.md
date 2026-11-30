@@ -1,23 +1,24 @@
 # Backlog
 
-Prioridade de cima para baixo. Atualizado em 30/11/2026.
+Prioridade de cima para baixo. Atualizado em 01/12/2026.
 
 ## P1 — Antes de convidar os primeiros usuários
 
 ### Privacidade e LGPD (obrigatório)
-- [ ] Consentimento explícito para dados de saúde (lesões, FC, exame) no cadastro
-- [ ] Política de privacidade e termos de uso (links no cadastro e no Perfil)
-- [ ] Excluir conta e todos os dados pelo app (LGPD; exigido pela App Store)
-- [ ] Webhook de desautorização do Strava: apagar tokens quando o atleta revoga pelo Strava
+- [x] Consentimento explícito para dados de saúde (lesões, FC, exame) no cadastro
+- [x] Política de privacidade e termos de uso (links no cadastro e no Perfil)
+- [ ] Preencher responsável e e-mail de contato em `apps/mobile/src/legal.ts` e revisar os textos com um advogado
+- [x] Excluir conta e todos os dados pelo app (LGPD; exigido pela App Store)
+- [x] Webhook de desautorização do Strava: apagar tokens quando o atleta revoga pelo Strava
 
 ### Segurança
 - [ ] Supabase: religar confirmação de e-mail; Site URL = endereço do Render
 - [ ] Supabase: proteção contra senhas vazadas e limite de tentativas de login
-- [ ] Edge Function `strava`: restringir CORS ao domínio do app
+- [x] Edge Function `strava`: restringir CORS ao domínio do app
 
 ### Robustez técnica
-- [ ] GitHub Actions: rodar testes do motor + checagem de tipos (motor e app) a cada push
-- [ ] Conflito entre dois aparelhos: checar `revision` no `save_plan_state` e recarregar se mudou
+- [x] GitHub Actions: rodar testes do motor + checagem de tipos (motor e app) a cada push
+- [x] Conflito entre dois aparelhos: `save_plan_state` com versão base; app recarrega no conflito
 - [ ] Monitoramento de erros (Sentry) no app
 
 ## P2 — Escala e custo
