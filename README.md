@@ -46,6 +46,18 @@ Pré-requisitos: Node 22+, conta grátis no [Supabase](https://supabase.com), ap
 
 Testes do motor: `npm test` · checagem de tipos do motor: `npm run typecheck`.
 
+## Publicar na web (grátis, no Render)
+
+O arquivo `render.yaml` já tem tudo configurado.
+
+1. Em [render.com](https://render.com), entre com o GitHub e clique em **New → Blueprint**.
+2. Escolha o repositório `treinador-virtual-corrida`.
+3. Quando pedir `EXPO_PUBLIC_SUPABASE_ANON_KEY`, cole a chave *publishable* do Supabase e confirme.
+4. Aguarde o build (alguns minutos). O app fica em `https://treinador-virtual-corrida.onrender.com` (ou parecido).
+5. No Supabase, em **Authentication → URL Configuration**, coloque esse endereço como **Site URL**.
+
+Depois disso, todo `git push` na `main` publica uma versão nova sozinho.
+
 ## Como os dados ficam no banco
 
 | Tabela | Conteúdo |
