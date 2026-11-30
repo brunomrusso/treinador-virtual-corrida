@@ -1,20 +1,20 @@
 import { Tabs } from 'expo-router';
-import { brand, useColors } from '../../src/theme';
+import { Icon } from '../../src/components/Icon';
+import { c, f } from '../../src/theme';
 
 export default function TabsLayout() {
-  const c = useColors();
   return (
     <Tabs screenOptions={{
       headerShown: false,
-      tabBarActiveTintColor: brand.red,
+      sceneStyle: { backgroundColor: c.bg },
+      tabBarActiveTintColor: c.accent,
       tabBarInactiveTintColor: c.muted,
-      tabBarStyle: { backgroundColor: c.card, borderTopColor: c.line },
-      tabBarLabelStyle: { fontSize: 14, fontWeight: '600' },
-      tabBarIconStyle: { display: 'none' },
+      tabBarStyle: { backgroundColor: c.surface2, borderTopColor: c.lineSoft, height: 78, paddingTop: 8 },
+      tabBarLabelStyle: { fontSize: 11, fontFamily: f.medium },
     }}>
-      <Tabs.Screen name="index" options={{ title: 'Hoje' }} />
-      <Tabs.Screen name="plan" options={{ title: 'Plano' }} />
-      <Tabs.Screen name="profile" options={{ title: 'Perfil' }} />
+      <Tabs.Screen name="index" options={{ title: 'Hoje', tabBarIcon: ({ color }) => <Icon name="clock" size={22} color={color} /> }} />
+      <Tabs.Screen name="plan" options={{ title: 'Plano', tabBarIcon: ({ color }) => <Icon name="chart" size={22} color={color} /> }} />
+      <Tabs.Screen name="profile" options={{ title: 'Perfil', tabBarIcon: ({ color }) => <Icon name="user" size={22} color={color} /> }} />
     </Tabs>
   );
 }

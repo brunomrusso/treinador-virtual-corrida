@@ -1,66 +1,91 @@
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { brand, useColors } from '../theme';
+import { c, f, typeColor, typeLabel } from '../theme';
+import { Icon, type IconName } from './Icon';
 
-export function Screen({ children, header }: { children: ReactNode; header?: ReactNode }) {
-  const c = useColors();
-  return (
-    <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-      {header}
-      <View style={{ paddingHorizontal: 16, maxWidth: 560, width: '100%', alignSelf: 'center' }}>{children}</View>
-    </ScrollView>
-  );
-}
-
-/** Faixa colorida do topo (vermelho-pista na rua, verde no trail). */
-export function Band({ trail, kicker, title, sub }: { trail?: boolean; kicker?: string; title: string; sub?: string }) {
+/** Tela com rolagem, fundo grafite e respiro para a barra de status. `footer` fica fixo embaixo. */
+export function Screen({ children, footer, padTop = true }: { children: ReactNode; footer?: ReactNode; padTop?: boolean }) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={{ backgroundColor: trail ? brand.trail : brand.red, paddingTop: insets.top + 18, paddingBottom: 26, paddingHorizontal: 16 }}>
-      <View style={{ maxWidth: 560, width: '100%', alignSelf: 'center' }}>
-        {kicker ? <Text style={s.bandSm}>{kicker}</Text> : null}
-        <Text style={s.bandTitle}>{title}</Text>
-        {sub ? <Text style={s.bandSm}>{sub}</Text> : null}
-      </View>
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <ScrollView contentContainerStyle={{ paddingTop: padTop ? insets.top + 16 : 0, paddingBottom: footer ? 120 : 32 }} keyboardShouldPersistTaps="handled">
+        <View style={{ paddingHorizontal: 20, maxWidth: 560, width: '100%', alignSelf: 'center', gap: 16 }}>{children}</View>
+      </ScrollView>
+      {footer ? (
+        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 20, paddingTop: 14, paddingBottom: insets.bottom + 16, backgroundColor: c.bg, borderTopWidth: 1, borderTopColor: c.lineSoft }}>
+          <View style={{ maxWidth: 560, width: '100%', alignSelf: 'center' }}>{footer}</View>
+        </View>
+      ) : null}
     </View>
   );
 }
 
-export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
-  const c = useColors();
-  return <View style={[{ backgroundColor: c.card, borderColor: c.line, borderWidth: 1, borderRadius: 16, padding: 18, marginTop: 16 }, style]}>{children}</View>;
+export function Card({ children, style, highlight }: { children: ReactNode; style?: StyleProp<ViewStyle>; highlight?: boolean }) {
+  return <View style={[{ backgroundColor: c.surface, borderColor: highlight ? c.accent : c.line, borderWidth: 1, borderRadius: 22, padding: 16, gap: 12 }, style]}>{children}</View>;
 }
 
-export function H({ children, size = 22 }: { children: ReactNode; size?: number }) {
-  const c = useColors();
-  return <Text style={{ color: c.ink, fontSize: size, fontWeight: '700', lineHeight: size * 1.15 }}>{children}</Text>;
+/** Títulos e números em Space Grotesk */
+export function Display({ children, size = 26, color = c.ink, style }: { children: ReactNode; size?: number; color?: string; style?: StyleProp<TextStyle> }) {
+  return <Text style={[{ fontFamily: f.display, fontSize: size, color, letterSpacing: -size * 0.025, lineHeight: size * 1.1 }, style]}>{children}</Text>;
 }
-export function P({ children, muted, small, style }: { children: ReactNode; muted?: boolean; small?: boolean; style?: object }) {
-  const c = useColors();
-  return <Text style={[{ color: muted ? c.muted : c.ink, fontSize: small ? 14 : 16, lineHeight: small ? 20 : 23 }, style]}>{children}</Text>;
+/** Texto corrido em Inter */
+export function T({ children, muted, size = 15, weight = 'regular', color, style, numberOfLines }: { children: ReactNode; muted?: boolean; size?: number; weight?: 'regular' | 'medium' | 'semi'; color?: string; style?: StyleProp<TextStyle>; numberOfLines?: number }) {
+  const family = weight === 'semi' ? f.semi : weight === 'medium' ? f.medium : f.body;
+  return <Text numberOfLines={numberOfLines} style={[{ fontFamily: family, fontSize: size, lineHeight: Math.round(size * 1.42), color: color ?? (muted ? c.muted : c.ink) }, style]}>{children}</Text>;
+}
+export function Kicker({ children, color = c.accent }: { children: ReactNode; color?: string }) {
+  return <Text style={{ fontFamily: f.semi, fontSize: 12, letterSpacing: 0.6, color }}>{children}</Text>;
 }
 
-export function Btn({ label, onPress, kind = 'default', disabled, style }: { label: string; onPress: () => void; kind?: 'primary' | 'default' | 'ghost'; disabled?: boolean; style?: ViewStyle }) {
-  const c = useColors();
-  const bg = kind === 'primary' ? brand.red : kind === 'ghost' ? 'transparent' : c.card;
+export function Btn({ label, onPress, kind = 'primary', disabled, style, icon }: { label: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'ghost'; disabled?: boolean; style?: StyleProp<ViewStyle>; icon?: IconName }) {
+  const bg = kind === 'primary' ? c.accent : 'transparent';
+  const fg = kind === 'primary' ? c.accentInk : c.ink;
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled}
-      style={({ pressed }) => [{ minHeight: 46, paddingHorizontal: 18, borderRadius: 12, justifyContent: 'center', alignItems: 'center', backgroundColor: bg, borderWidth: 1, borderColor: kind === 'primary' ? brand.red : c.line, opacity: disabled ? 0.45 : pressed ? 0.8 : 1 }, style]}>
-      <Text style={{ color: kind === 'primary' ? '#fff' : c.ink, fontWeight: '600', fontSize: 16 }}>{label}</Text>
+    <Pressable accessibilityRole="button" accessibilityState={{ disabled }} onPress={onPress} disabled={disabled}
+      style={({ pressed }) => [{ minHeight: 52, paddingHorizontal: 18, borderRadius: 16, flexDirection: 'row', gap: 8, justifyContent: 'center', alignItems: 'center', backgroundColor: bg,
+        borderWidth: kind === 'secondary' ? 1 : 0, borderColor: c.line, opacity: disabled ? 0.4 : pressed ? 0.85 : 1 }, style]}>
+      {icon ? <Icon name={icon} size={18} color={fg} /> : null}
+      <Text style={{ color: fg, fontFamily: kind === 'primary' ? f.semi : f.medium, fontSize: 16 }}>{label}</Text>
     </Pressable>
   );
 }
 
-export function Chips<T extends string | number>({ options, value, onChange }: { options: [T, string][]; value: T | T[]; onChange: (v: T) => void }) {
-  const c = useColors();
-  const isOn = (v: T) => (Array.isArray(value) ? value.includes(v) : value === v);
+export function IconBtn({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
+      style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 12, backgroundColor: c.raised, borderWidth: 1, borderColor: c.line, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}>
+      <Icon name={icon} size={18} />
+    </Pressable>
+  );
+}
+
+/** Opções em cartões (seleção única ou múltipla) */
+export function Choice<V extends string | number>({ options, value, onChange, columns }: { options: [V, string][]; value: V | V[]; onChange: (v: V) => void; columns?: number }) {
+  const on = (v: V) => (Array.isArray(value) ? value.includes(v) : value === v);
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
       {options.map(([v, l]) => (
-        <Pressable key={String(v)} accessibilityRole="button" accessibilityState={{ selected: isOn(v) }} onPress={() => onChange(v)}
-          style={{ minHeight: 44, minWidth: 52, paddingHorizontal: 14, borderRadius: 99, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: isOn(v) ? c.ink : c.line, backgroundColor: isOn(v) ? c.ink : c.card }}>
-          <Text style={{ color: isOn(v) ? c.bg : c.ink, fontWeight: '600' }}>{l}</Text>
+        <Pressable key={String(v)} accessibilityRole="button" accessibilityState={{ selected: on(v) }} onPress={() => onChange(v)}
+          style={{ flexGrow: 1, flexBasis: columns ? `${100 / columns - 3}%` : 'auto', minWidth: 52, minHeight: 46, paddingHorizontal: 12, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
+            backgroundColor: on(v) ? c.accentSoft : c.surface, borderWidth: on(v) ? 1.5 : 1, borderColor: on(v) ? c.accent : c.line }}>
+          <Text style={{ color: c.ink, fontFamily: on(v) ? f.semi : f.medium, fontSize: 14, textAlign: 'center' }}>{l}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+/** Compatibilidade com telas antigas */
+export const Chips = Choice;
+
+/** Controle segmentado (ex.: Trilha / Esteira / Rua) */
+export function Segmented<V extends string>({ options, value, onChange }: { options: [V, string][]; value: V; onChange: (v: V) => void }) {
+  return (
+    <View style={{ flexDirection: 'row', gap: 4, padding: 4, backgroundColor: c.surface2, borderRadius: 14 }}>
+      {options.map(([v, l]) => (
+        <Pressable key={v} accessibilityRole="button" accessibilityState={{ selected: v === value }} onPress={() => onChange(v)}
+          style={{ flex: 1, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: v === value ? c.ink : 'transparent' }}>
+          <Text style={{ color: v === value ? c.bg : c.muted, fontFamily: v === value ? f.semi : f.medium, fontSize: 14 }}>{l}</Text>
         </Pressable>
       ))}
     </View>
@@ -68,44 +93,70 @@ export function Chips<T extends string | number>({ options, value, onChange }: {
 }
 
 export function Label({ children }: { children: ReactNode }) {
-  const c = useColors();
-  return <Text style={{ color: c.ink, fontWeight: '600', marginTop: 16, marginBottom: 6, fontSize: 16 }}>{children}</Text>;
+  return <Text style={{ color: c.ink, fontFamily: f.semi, fontSize: 13, marginBottom: 8 }}>{children}</Text>;
 }
 
-export function Field({ label, hint, ...props }: TextInputProps & { label: string; hint?: string }) {
-  const c = useColors();
+/** Campo com rótulo; `unit` mostra a unidade dentro da caixa e deixa o número grande */
+export function Field({ label, hint, unit, ...props }: TextInputProps & { label: string; hint?: string; unit?: string }) {
+  const big = !!unit;
   return (
     <View style={{ flex: 1 }}>
       <Label>{label}</Label>
-      <TextInput placeholderTextColor={c.muted} {...props}
-        style={{ minHeight: 46, borderRadius: 10, borderWidth: 1, borderColor: c.line, backgroundColor: c.bg, color: c.ink, paddingHorizontal: 12, fontSize: 16 }} />
-      {hint ? <P muted small style={{ marginTop: 4 }}>{hint}</P> : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 52, borderRadius: 14, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, paddingHorizontal: 14 }}>
+        <TextInput placeholderTextColor={c.faint} {...props}
+          style={{ flex: 1, minWidth: 0, color: c.ink, fontFamily: big ? f.displaySemi : f.body, fontSize: big ? 20 : 16, paddingVertical: 12 }} />
+        {unit ? <Text style={{ color: c.muted, fontFamily: f.body, fontSize: 13 }}>{unit}</Text> : null}
+      </View>
+      {hint ? <T muted size={12} style={{ marginTop: 6 }}>{hint}</T> : null}
     </View>
   );
 }
 
-export function Notice({ children, tone = 'warn' }: { children: ReactNode; tone?: 'warn' | 'injury' }) {
-  const c = useColors();
-  return <View style={{ borderLeftWidth: 4, borderLeftColor: tone === 'warn' ? brand.warn : brand.red, backgroundColor: c.warnBg, padding: 12, borderRadius: 10, marginTop: 12 }}>{typeof children === 'string' ? <P small>{children}</P> : children}</View>;
-}
-
-const TAGS = { easy: 'Leve', quality: 'Qualidade', long: 'Longão', race: 'Prova' } as const;
-export function Tag({ type }: { type: keyof typeof TAGS }) {
-  const c = useColors();
-  const color = type === 'easy' ? brand.ok : type === 'long' ? '#5a54c4' : type === 'race' ? '#fff' : c.accentText;
-  return <Text style={{ alignSelf: 'flex-start', fontSize: 13, fontWeight: '600', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 99, overflow: 'hidden', color, backgroundColor: type === 'race' ? brand.red : c.bg }}>{TAGS[type]}</Text>;
-}
-
-export function Row({ children, style }: { children: ReactNode; style?: ViewStyle }) {
-  return <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }, style]}>{children}</View>;
-}
-
-const s = StyleSheet.create({
-  bandSm: { color: '#fff', opacity: 0.92, fontSize: 15, marginTop: 4 },
-  bandTitle: { color: '#fff', fontSize: 38, fontWeight: '800', lineHeight: 42, marginTop: 2 },
-});
-
 /** Dois campos lado a lado com as caixas alinhadas, mesmo quando um rótulo quebra em duas linhas. */
 export function FieldRow({ children }: { children: ReactNode }) {
-  return <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>{children}</View>;
+  return <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10 }}>{children}</View>;
+}
+
+export function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <Pressable accessibilityRole="switch" accessibilityState={{ checked: value }} accessibilityLabel={label} onPress={() => onChange(!value)}
+      style={{ width: 52, height: 32, borderRadius: 99, backgroundColor: value ? c.accent : c.line, padding: 3, alignItems: value ? 'flex-end' : 'flex-start' }}>
+      <View style={{ width: 26, height: 26, borderRadius: 99, backgroundColor: value ? c.bg : c.muted }} />
+    </Pressable>
+  );
+}
+
+export function Notice({ children, tone = 'info' }: { children: ReactNode; tone?: 'info' | 'warn' | 'injury' }) {
+  const color = tone === 'injury' ? c.danger : tone === 'warn' ? c.warn : c.accent;
+  return (
+    <View style={{ flexDirection: 'row', gap: 10, padding: 14, borderRadius: 16, backgroundColor: tone === 'info' ? '#12161B' : tone === 'warn' ? c.warnBg : '#2A1418' }}>
+      <Icon name="info" size={18} color={color} />
+      <View style={{ flex: 1, gap: 8 }}>{typeof children === 'string' ? <T size={13} color="#C9D0D9">{children}</T> : children}</View>
+    </View>
+  );
+}
+
+export function Tag({ type }: { type: keyof typeof typeColor }) {
+  return <Text style={{ alignSelf: 'flex-start', fontFamily: f.semi, fontSize: 12, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 99, overflow: 'hidden', color: c.accentInk, backgroundColor: typeColor[type] }}>{typeLabel[type]}</Text>;
+}
+
+export function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={{ flex: 1, backgroundColor: c.surface2, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 12, gap: 2 }}>
+      <T muted size={11}>{label}</T>
+      <Text style={{ fontFamily: f.displaySemi, fontSize: 17, color: c.ink }}>{value}</Text>
+    </View>
+  );
+}
+
+export function Progress({ value }: { value: number }) {
+  return (
+    <View style={{ height: 8, borderRadius: 99, backgroundColor: c.lineSoft, overflow: 'hidden' }}>
+      <View style={{ height: '100%', width: `${Math.max(0, Math.min(100, value * 100))}%`, backgroundColor: c.accent, borderRadius: 99 }} />
+    </View>
+  );
+}
+
+export function Row({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10 }, style]}>{children}</View>;
 }

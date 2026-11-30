@@ -1,24 +1,30 @@
 import { useMemo, useState } from 'react';
-import { Switch, View } from 'react-native';
+import { View } from 'react-native';
 import {
-  addDays, athleteModel, fmtPace, fmtTime, parseTime, planWarnings, suggestLevel, toISO, DAY_LONG,
+  addDays, athleteModel, DAY_LONG, fmtPace, fmtTime, parseTime, planWarnings, suggestLevel, toISO,
   type AthleteProfile, type Level,
 } from '@tvc/engine';
 import { brToISO, isoToBR, RoutineFields, routineError } from '../src/components/RoutineFields';
-import { Band, Btn, Card, Chips, Field, FieldRow, Label, Notice, P, Row, Screen } from '../src/components/ui';
+import { Btn, Card, Choice, Display, Field, FieldRow, IconBtn, Label, Notice, Row, Screen, Stat, T, Toggle } from '../src/components/ui';
 import { usePlan } from '../src/state/PlanContext';
-import { useColors } from '../src/theme';
+import { c } from '../src/theme';
 
 const LEVELS: [Level, string][] = [['ini', 'Iniciante'], ['int', 'Intermediário'], ['adv', 'Avançado']];
-const STEPS = ['Seu histórico', 'Sua prova', 'Sua rotina', 'Revisão'];
+const STEPS: [string, string][] = [
+  ['Como está sua corrida hoje?', 'Isso define de onde o plano parte e quão rápido ele sobe.'],
+  ['Qual é a sua prova?', 'O plano vai até o dia dela, com as fases certas no meio.'],
+  ['Como é a sua semana?', 'Você escolhe os dias. A gente encaixa os treinos.'],
+  ['Seu plano está pronto', 'Confira antes de começar. Dá para mudar tudo depois no Perfil.'],
+];
+const YEARS: [number, string][] = [[0.5, '< 1 ano'], [2, '1–3'], [4, '3–5'], [6, '5+ anos']];
 
 export default function Onboarding() {
   const { create, today } = usePlan();
-  const c = useColors();
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
   const [f, setF] = useState({
-    years: '', weeklyKm: '', longestKm: '', returning: false, pastWeeklyKm: '', monthsOff: '', longestEverKm: '', recentDist: 10, recentTime: '', recentInjury: false, level: 'int' as Level,
+    years: 2, weeklyKm: '', longestKm: '', longestEverKm: '', returning: false, pastWeeklyKm: '', monthsOff: '',
+    recentDist: 10, recentTime: '', recentInjury: false, level: 'int' as Level, levelTouched: false,
     mode: 'road' as 'road' | 'trail', goalDist: 21.1, trailKm: '', trailDplus: '', raceName: '',
     raceDateBR: isoToBR(addDays(toISO(new Date()), 112)), goalTime: '',
     daysPerWeek: 4, availDays: [1, 3, 5, 6], longDay: 6, release: 'weekly' as 'weekly' | 'monthly',
@@ -26,20 +32,24 @@ export default function Onboarding() {
   });
   const up = (patch: Partial<typeof f>) => setF(prev => ({ ...prev, ...patch }));
   const raceDate = brToISO(f.raceDateBR);
+  const suggested = suggestLevel({ weeklyKm: num(f.weeklyKm), years: f.years, pastWeeklyKm: f.returning ? num(f.pastWeeklyKm) : undefined });
+  const level = f.levelTouched ? f.level : suggested;
 
   const profile = useMemo<AthleteProfile | null>(() => raceDate ? ({
-    level: f.level, years: num(f.years), weeklyKm: num(f.weeklyKm), longestKm: num(f.longestKm), longestEverKm: num(f.longestEverKm),
+    level, years: f.years, weeklyKm: num(f.weeklyKm), longestKm: num(f.longestKm), longestEverKm: num(f.longestEverKm),
     ...(f.returning ? { pastWeeklyKm: num(f.pastWeeklyKm), monthsOff: num(f.monthsOff) } : {}),
     recentDist: f.recentTime ? f.recentDist : undefined, recentTime: f.recentTime || undefined, recentInjury: f.recentInjury,
     mode: f.mode, goalDist: f.mode === 'road' ? f.goalDist : undefined, trailKm: num(f.trailKm), trailDplus: num(f.trailDplus),
     raceName: f.raceName.trim() || undefined, raceDate, goalTime: f.goalTime || undefined,
     daysPerWeek: f.daysPerWeek, availDays: f.availDays, longDay: f.longDay, release: f.release,
     ...(f.mode === 'trail' ? { trailDays: f.trailDays.filter(d => f.availDays.includes(d)), treadmill: f.treadmill } : {}),
-  }) : null, [f, raceDate]);
+  }) : null, [f, raceDate, level]);
 
   const error = (() => {
-    if (step === 0 && f.recentTime && !parseTime(f.recentTime)) return 'Tempo da prova recente no formato mm:ss ou h:mm:ss.';
-    if (step === 0 && f.returning && !(Number(f.pastWeeklyKm) > 0)) return 'Informe quantos km por semana você corria antes da pausa.';
+    if (step === 0) {
+      if (f.recentTime && !parseTime(f.recentTime)) return 'Tempo da prova recente no formato mm:ss ou h:mm:ss.';
+      if (f.returning && !(Number(f.pastWeeklyKm) > 0)) return 'Informe quantos km por semana você corria antes da pausa.';
+    }
     if (step === 1) {
       if (f.mode === 'trail' && !(Number(f.trailKm) > 0)) return 'Informe a distância da prova de trail.';
       if (!raceDate) return 'Data da prova no formato DD/MM/AAAA.';
@@ -58,88 +68,113 @@ export default function Onboarding() {
     try { await create(profile); } finally { setBusy(false); }
   }
 
-  const suggested = suggestLevel({ weeklyKm: num(f.weeklyKm), years: num(f.years), pastWeeklyKm: f.returning ? num(f.pastWeeklyKm) : undefined });
+  const footer = (
+    <View style={{ gap: 8 }}>
+      {error ? <T size={13} color={c.danger}>{error}</T> : null}
+      <Btn label={step === 3 ? (busy ? 'Gerando…' : 'Começar meu plano') : 'Continuar'} onPress={next} disabled={!!error || busy} style={{ minHeight: 56 }} />
+    </View>
+  );
+
   return (
-    <Screen header={<Band trail={f.mode === 'trail'} kicker={`Passo ${step + 1} de 4`} title={STEPS[step]} />}>
-      <Card>
-        {step === 0 && <>
-          <Field label="Há quanto tempo corre? (anos)" value={f.years} onChangeText={v => up({ years: v })} keyboardType="decimal-pad" placeholder="ex.: 2" />
-          <FieldRow>
-            <Field label="Km por semana" value={f.weeklyKm} onChangeText={v => up({ weeklyKm: v })} keyboardType="decimal-pad" placeholder="ex.: 25" />
-            <Field label="Maior treino do mês (km)" value={f.longestKm} onChangeText={v => up({ longestKm: v })} keyboardType="decimal-pad" placeholder="ex.: 12" />
-          </FieldRow>
-          <P muted small style={{ marginTop: 6 }}>Km por semana: média das últimas 4 semanas (0 se está parado ou começando).</P>
-          <Field label="Maior distância que já completou (km)" value={f.longestEverKm} onChangeText={v => up({ longestEverKm: v })} keyboardType="decimal-pad" placeholder="ex.: 42" hint="Treino ou prova, em qualquer época." />
-          <Row style={{ marginTop: 16, justifyContent: 'space-between', flexWrap: 'nowrap' }}>
-            <P style={{ flex: 1 }}>Estou voltando de uma pausa (corria bem mais do que agora)</P>
-            <Switch value={f.returning} onValueChange={v => up({ returning: v })} />
+    <Screen footer={footer}>
+      <Row>
+        {step > 0 ? <IconBtn icon="back" label="Voltar" onPress={() => setStep(step - 1)} /> : null}
+        <View style={{ flex: 1, flexDirection: 'row', gap: 6 }}>
+          {STEPS.map((_, i) => <View key={i} style={{ flex: 1, height: 4, borderRadius: 4, backgroundColor: i <= step ? c.accent : c.line }} />)}
+        </View>
+        <T muted size={13}>{step + 1} de 4</T>
+      </Row>
+      <View style={{ gap: 6 }}>
+        <Display size={30}>{STEPS[step][0]}</Display>
+        <T muted>{STEPS[step][1]}</T>
+      </View>
+
+      {step === 0 && <View style={{ gap: 20 }}>
+        <View><Label>Há quanto tempo você corre?</Label><Choice options={YEARS} value={f.years} onChange={v => up({ years: v })} columns={4} /></View>
+        <FieldRow>
+          <Field label="Km por semana agora" unit="km" value={f.weeklyKm} onChangeText={v => up({ weeklyKm: v })} keyboardType="decimal-pad" placeholder="0" />
+          <Field label="Maior treino no último mês" unit="km" value={f.longestKm} onChangeText={v => up({ longestKm: v })} keyboardType="decimal-pad" placeholder="0" />
+        </FieldRow>
+        <Field label="Maior distância que já completou" unit="km" value={f.longestEverKm} onChangeText={v => up({ longestEverKm: v })} keyboardType="decimal-pad" placeholder="ex.: 42" hint="Treino ou prova, em qualquer época." />
+
+        <Card highlight={f.returning}>
+          <Row>
+            <View style={{ flex: 1 }}><T weight="semi">Estou voltando de uma pausa</T><T muted size={13}>Já corria bem mais do que agora</T></View>
+            <Toggle label="Voltando de uma pausa" value={f.returning} onChange={v => up({ returning: v })} />
           </Row>
           {f.returning ? (
             <FieldRow>
-              <Field label="Km por semana antes da pausa" value={f.pastWeeklyKm} onChangeText={v => up({ pastWeeklyKm: v })} keyboardType="decimal-pad" placeholder="ex.: 50" />
-              <Field label="Meses parado" value={f.monthsOff} onChangeText={v => up({ monthsOff: v })} keyboardType="number-pad" placeholder="ex.: 3" />
+              <Field label="Km/semana antes" unit="km" value={f.pastWeeklyKm} onChangeText={v => up({ pastWeeklyKm: v })} keyboardType="decimal-pad" placeholder="50" />
+              <Field label="Parado há" unit="meses" value={f.monthsOff} onChangeText={v => up({ monthsOff: v })} keyboardType="number-pad" placeholder="3" />
             </FieldRow>
           ) : null}
+        </Card>
+
+        <View>
           <Label>Prova ou teste recente (opcional, define seus ritmos)</Label>
-          <Chips options={[[5, '5 km'], [10, '10 km'], [21.1, '21 km'], [42.2, '42 km']]} value={f.recentDist} onChange={v => up({ recentDist: v })} />
-          <Field label="Tempo" value={f.recentTime} onChangeText={v => up({ recentTime: v })} placeholder="ex.: 52:30" />
-          <Row style={{ marginTop: 16, justifyContent: 'space-between', flexWrap: 'nowrap' }}>
-            <P style={{ flex: 1 }}>Tive lesão nos últimos 6 meses</P>
-            <Switch value={f.recentInjury} onValueChange={v => up({ recentInjury: v })} />
-          </Row>
-          <Label>Nível</Label>
-          <Chips options={LEVELS} value={f.level} onChange={v => up({ level: v })} />
-          <P muted small style={{ marginTop: 6 }}>Pelo seu histórico, sugerimos: {LEVELS.find(l => l[0] === suggested)![1].toLowerCase()}.</P>
-        </>}
+          <Choice options={[[5, '5 km'], [10, '10 km'], [21.1, '21 km'], [42.2, '42 km']]} value={f.recentDist} onChange={v => up({ recentDist: v })} columns={4} />
+          <View style={{ marginTop: 10 }}><Field label="Tempo" value={f.recentTime} onChangeText={v => up({ recentTime: v })} placeholder="ex.: 52:30" /></View>
+        </View>
 
-        {step === 1 && <>
-          <Label>Modalidade</Label>
-          <Chips options={[['road', 'Rua'], ['trail', 'Trail']]} value={f.mode} onChange={v => up({ mode: v })} />
-          {f.mode === 'road' ? <>
-            <Label>Distância-alvo</Label>
-            <Chips options={[[5, '5 km'], [10, '10 km'], [21.1, '21 km'], [42.2, '42 km']]} value={f.goalDist} onChange={v => up({ goalDist: v })} />
-          </> : <>
-            <FieldRow>
-              <Field label="Distância (km)" value={f.trailKm} onChangeText={v => up({ trailKm: v })} keyboardType="decimal-pad" placeholder="ex.: 25" />
-              <Field label="Altimetria D+ (m)" value={f.trailDplus} onChangeText={v => up({ trailDplus: v })} keyboardType="number-pad" placeholder="ex.: 1200" />
-            </FieldRow>
-            <P muted small style={{ marginTop: 6 }}>A altimetria vira "km-esforço": cada 100 m de subida conta como 1 km a mais.</P>
-          </>}
-          <Field label="Nome da prova" value={f.raceName} onChangeText={v => up({ raceName: v })} placeholder="ex.: Meia de São Paulo" />
-          <FieldRow>
-            <Field label="Data da prova" value={f.raceDateBR} onChangeText={v => up({ raceDateBR: v })} placeholder="DD/MM/AAAA" keyboardType="numbers-and-punctuation" />
-            <Field label="Tempo-alvo" value={f.goalTime} onChangeText={v => up({ goalTime: v })} placeholder="opcional, ex.: 6:30:00" />
-          </FieldRow>
-        </>}
-
-        {step === 2 && <RoutineFields value={f} trail={f.mode === 'trail'} onChange={v => up({ ...v, trailDays: v.trailDays ?? f.trailDays, treadmill: !!v.treadmill })} />}
-
-        {step === 3 && profile && <Review profile={profile} today={today} />}
-
-        {error ? <P small style={{ color: c.accentText, marginTop: 12 }}>{error}</P> : null}
-        <Row style={{ justifyContent: 'space-between', marginTop: 20 }}>
-          {step > 0 ? <Btn label="Voltar" kind="ghost" onPress={() => setStep(step - 1)} /> : <View />}
-          <Btn label={step === 3 ? (busy ? 'Gerando…' : 'Gerar meu plano') : 'Continuar'} kind="primary" onPress={next} disabled={!!error || busy} />
+        <Row>
+          <T style={{ flex: 1 }}>Tive lesão nos últimos 6 meses</T>
+          <Toggle label="Lesão recente" value={f.recentInjury} onChange={v => up({ recentInjury: v })} />
         </Row>
-      </Card>
+
+        <View>
+          <Label>Seu nível</Label>
+          <Choice options={LEVELS} value={level} onChange={v => up({ level: v, levelTouched: true })} columns={3} />
+          <T muted size={12} style={{ marginTop: 6 }}>Sugerido pelo seu histórico: {LEVELS.find(l => l[0] === suggested)![1].toLowerCase()}.</T>
+        </View>
+      </View>}
+
+      {step === 1 && <View style={{ gap: 20 }}>
+        <View><Label>Modalidade</Label><Choice options={[['road', 'Rua'], ['trail', 'Trail']]} value={f.mode} onChange={v => up({ mode: v })} columns={2} /></View>
+        {f.mode === 'road' ? (
+          <View><Label>Distância</Label><Choice options={[[5, '5 km'], [10, '10 km'], [21.1, '21 km'], [42.2, '42 km']]} value={f.goalDist} onChange={v => up({ goalDist: v })} columns={4} /></View>
+        ) : (
+          <View>
+            <FieldRow>
+              <Field label="Distância" unit="km" value={f.trailKm} onChangeText={v => up({ trailKm: v })} keyboardType="decimal-pad" placeholder="55" />
+              <Field label="Altimetria D+" unit="m" value={f.trailDplus} onChangeText={v => up({ trailDplus: v })} keyboardType="number-pad" placeholder="2000" />
+            </FieldRow>
+            <T muted size={12} style={{ marginTop: 6 }}>Cada 100 m de subida conta como 1 km a mais de esforço.</T>
+          </View>
+        )}
+        <Field label="Nome da prova" value={f.raceName} onChangeText={v => up({ raceName: v })} placeholder="ex.: KTR Campos do Jordão" />
+        <FieldRow>
+          <Field label="Data da prova" value={f.raceDateBR} onChangeText={v => up({ raceDateBR: v })} placeholder="DD/MM/AAAA" keyboardType="numbers-and-punctuation" />
+          <Field label="Tempo-alvo" value={f.goalTime} onChangeText={v => up({ goalTime: v })} placeholder="opcional" />
+        </FieldRow>
+      </View>}
+
+      {step === 2 && <RoutineFields value={f} trail={f.mode === 'trail'} onChange={v => up({ ...v, trailDays: v.trailDays ?? f.trailDays, treadmill: !!v.treadmill })} />}
+
+      {step === 3 && profile && <Review profile={profile} today={today} />}
     </Screen>
   );
 }
 
 function Review({ profile, today }: { profile: AthleteProfile; today: string }) {
   const m = athleteModel(profile);
-  const rows: [string, string][] = [
-    ['Objetivo', profile.mode === 'trail' ? `${profile.trailKm} km trail · ${profile.trailDplus || 0} m D+` : `${profile.goalDist} km rua`],
-    ['Data', profile.raceDate.split('-').reverse().join('/')],
-    ['Previsão hoje', fmtTime(m.predicted)],
-    ['Ritmo leve', `${fmtPace(m.paces.E[0])}–${fmtPace(m.paces.E[1])}/km`],
-    ['Ritmo de limiar', `${fmtPace(m.paces.T)}/km`],
-    ['Treinos', `${profile.daysPerWeek}× por semana · longão ${DAY_LONG[profile.longDay]}`],
-  ];
-  return <>
-    {rows.map(([k, v]) => <Row key={k} style={{ justifyContent: 'space-between', paddingVertical: 8, flexWrap: 'nowrap' }}><P muted>{k}</P><P style={{ fontWeight: '600', textAlign: 'right', flexShrink: 1 }}>{v}</P></Row>)}
-    {planWarnings(profile, m, today).map(w => <Notice key={w}>{w}</Notice>)}
-  </>;
+  return (
+    <View style={{ gap: 12 }}>
+      <Card>
+        <T muted size={13}>{profile.raceName || 'Sua prova'} · {isoToBR(profile.raceDate)}</T>
+        <Display size={28}>{profile.mode === 'trail' ? `${profile.trailKm} km · ${profile.trailDplus || 0} m D+` : `${profile.goalDist} km`}</Display>
+        <Row>
+          <Stat label="Começa em" value={`${Math.round(m.startVolume)} km/sem`} />
+          <Stat label="Previsão hoje" value={fmtTime(m.predicted)} />
+        </Row>
+        <Row>
+          <Stat label="Ritmo leve" value={`${fmtPace(m.paces.E[0])}–${fmtPace(m.paces.E[1])}`} />
+          <Stat label="Limiar" value={`${fmtPace(m.paces.T)}/km`} />
+        </Row>
+        <T muted size={13}>{profile.daysPerWeek} treinos por semana · longão {DAY_LONG[profile.longDay]}</T>
+      </Card>
+      {planWarnings(profile, m, today).map(w => <Notice key={w} tone={/Retomada/.test(w) ? 'info' : 'warn'}>{w}</Notice>)}
+    </View>
+  );
 }
 
 const num = (s: string) => (s.trim() === '' ? undefined : Number(s.replace(',', '.')));

@@ -1,3 +1,6 @@
+import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
+import { SpaceGrotesk_600SemiBold, SpaceGrotesk_700Bold } from '@expo-google-fonts/space-grotesk';
+import { useFonts } from 'expo-font';
 import { router, Stack, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -5,22 +8,27 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '../src/state/AuthContext';
 import { PlanProvider, usePlan } from '../src/state/PlanContext';
-import { brand } from '../src/theme';
+import { c } from '../src/theme';
 
 export default function RootLayout() {
+  const [fontsLoaded] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, SpaceGrotesk_600SemiBold, SpaceGrotesk_700Bold });
   return (
     <SafeAreaProvider>
       <AuthProvider>
         <PlanProvider>
           <StatusBar style="light" />
-          <Gate />
+          {fontsLoaded ? <Gate /> : <Splash />}
         </PlanProvider>
       </AuthProvider>
     </SafeAreaProvider>
   );
 }
 
-/** Direciona: sem login → login; sem plano → cadastro; com plano → abas. */
+function Splash() {
+  return <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', backgroundColor: c.bg }]}><ActivityIndicator color={c.accent} size="large" /></View>;
+}
+
+/** Direciona: sem login → boas-vindas; sem plano → cadastro; com plano → abas. */
 function Gate() {
   const { session, loading } = useAuth();
   const { plan, loading: planLoading } = usePlan();
@@ -30,22 +38,18 @@ function Gate() {
   useEffect(() => {
     if (busy) return;
     const area = segments[0];
-    if (!session) { if (area !== '(auth)') router.replace('/login'); return; }
+    if (!session) { if (area !== '(auth)') router.replace('/welcome'); return; }
     if (!plan) { if (area !== 'onboarding') router.replace('/onboarding'); return; }
     if (area === '(auth)' || area === 'onboarding') router.replace('/');
   }, [busy, session, plan, segments]);
 
   return (
     <>
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="session/[id]" options={{ presentation: 'modal' }} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg }, animation: 'fade' }}>
+        <Stack.Screen name="session/[id]" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="injury" options={{ presentation: 'modal' }} />
       </Stack>
-      {busy ? (
-        <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', backgroundColor: brand.red }]}>
-          <ActivityIndicator color="#fff" size="large" />
-        </View>
-      ) : null}
+      {busy ? <Splash /> : null}
     </>
   );
 }

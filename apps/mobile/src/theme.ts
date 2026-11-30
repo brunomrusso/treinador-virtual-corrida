@@ -1,8 +1,34 @@
-import { useColorScheme } from 'react-native';
+// Visual "esportivo premium escuro": grafite + verde-limão, números em Space Grotesk, texto em Inter.
+export const c = {
+  bg: '#0B0D10',
+  surface: '#14181D',
+  surface2: '#0F1216',
+  raised: '#161A20',
+  line: '#262B33',
+  lineSoft: '#1C2027',
+  ink: '#F2F4F7',
+  muted: '#A3ACB9',
+  faint: '#6B7480',
+  accent: '#C6F432',
+  accentInk: '#0B0D10',
+  accentSoft: '#1F2A0B',
+  easy: '#5EEAD4',
+  hard: '#FB7185',
+  mid: '#FBBF24',
+  long: '#A78BFA',
+  danger: '#FB7185',
+  warnBg: '#2A2410',
+  warn: '#FBBF24',
+};
 
-const light = { bg: '#f3f1ee', card: '#ffffff', ink: '#16181d', muted: '#5d626c', line: '#e3dfd9', accentText: '#a92e18', okBg: '#e4efe7', warnBg: '#fff6df' };
-const dark = { bg: '#121315', card: '#1c1e22', ink: '#eef0f3', muted: '#9aa1ab', line: '#2c2f35', accentText: '#ff7a5c', okBg: '#1d3226', warnBg: '#2a2410' };
-export const brand = { red: '#d23f25', trail: '#2f6b3a', ok: '#1f7a4a', warn: '#c58a00', phases: ['#e9a493', '#de6b4f', '#d23f25', '#7d8590'], trailPhases: ['#9cc3a3', '#5d9a69', '#2f6b3a', '#7d8590'] };
+export const f = {
+  display: 'SpaceGrotesk_700Bold',
+  displaySemi: 'SpaceGrotesk_600SemiBold',
+  body: 'Inter_400Regular',
+  medium: 'Inter_500Medium',
+  semi: 'Inter_600SemiBold',
+};
 
-export type Colors = typeof light;
-export function useColors(): Colors { return useColorScheme() === 'dark' ? dark : light; }
+/** Cor de cada tipo de treino (barras, etiquetas, gráficos) */
+export const typeColor = { easy: c.easy, quality: c.hard, long: c.long, race: c.accent } as const;
+export const typeLabel = { easy: 'Leve', quality: 'Qualidade', long: 'Longão', race: 'Prova' } as const;

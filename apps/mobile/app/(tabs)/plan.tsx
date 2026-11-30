@@ -1,64 +1,86 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { athleteModel, currentWeek, fmtShort, isReleased, PHASES, releaseDate } from '@tvc/engine';
-import { PlanHeader } from '../../src/components/PlanHeader';
+import { athleteModel, currentWeek, fmtShort, isReleased, PHASES, planStats, releaseDate } from '@tvc/engine';
+import { VolumeBars } from '../../src/components/Charts';
+import { Icon } from '../../src/components/Icon';
 import { SessionRow } from '../../src/components/SessionRow';
-import { Card, H, Notice, P, Row, Screen } from '../../src/components/ui';
+import { Card, Display, Notice, Row, Screen, Stat, T } from '../../src/components/ui';
 import { usePlan } from '../../src/state/PlanContext';
-import { brand, useColors } from '../../src/theme';
+import { c, f } from '../../src/theme';
+
+const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
 export default function PlanScreen() {
   const { plan, today } = usePlan();
-  const c = useColors();
   const cw = plan ? currentWeek(plan, today) : undefined;
   const [open, setOpen] = useState<number | null>(cw?.i ?? null);
   if (!plan) return null;
   const m = athleteModel(plan.profile);
-  const colors = m.trail ? brand.trailPhases : brand.phases;
-  const max = Math.max(1, ...plan.weeks.map(w => w.target));
-  const nextLocked = plan.weeks.find(w => !isReleased(plan, w, today));
+  const stats = planStats(plan, today);
+  const [y, mo, d] = plan.profile.raceDate.split('-').map(Number);
+  const phaseWeeks = [0, 1, 2, 3].map(p => plan.weeks.filter(w => w.phase === p).length);
+  const peak = Math.max(...plan.weeks.map(w => w.target));
 
   return (
-    <Screen header={<PlanHeader plan={plan} today={today} />}>
-      <Card>
-        <H>Seu ciclo</H>
-        <P muted small>Volume semanal planejado (km). Semanas apagadas ainda não foram liberadas.</P>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 150, marginTop: 14 }}>
-          {plan.weeks.map(w => (
-            <Pressable key={w.i} accessibilityLabel={`Semana ${w.i + 1}: ${w.target} km`} onPress={() => setOpen(w.i)}
-              style={{ flex: 1, height: `${Math.max(3, (w.target / max) * 100)}%`, borderTopLeftRadius: 4, borderTopRightRadius: 4, backgroundColor: colors[w.phase],
-                opacity: isReleased(plan, w, today) ? 1 : 0.4, borderWidth: cw?.i === w.i ? 2 : 0, borderColor: c.ink }} />
-          ))}
-        </View>
-        <Row style={{ marginTop: 10, gap: 14 }}>
-          {PHASES.map((p, i) => <Row key={p} style={{ gap: 6 }}><View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: colors[i] }} /><P small>{p}</P></Row>)}
-        </Row>
-        {nextLocked ? <P small style={{ marginTop: 12 }}>Próxima liberação: <Text style={{ fontWeight: '700' }}>{fmtShort(releaseDate(plan, nextLocked))}</Text> ({plan.profile.release === 'monthly' ? 'bloco mensal' : 'semanal'}).</P> : null}
-        {plan.warnings.map(w => <Notice key={w}>{w}</Notice>)}
-      </Card>
+    <Screen>
+      <View style={{ gap: 4 }}>
+        <T muted size={13}>{plan.profile.raceName || (m.trail ? 'Prova de trail' : 'Prova-alvo')} · {d} de {MONTHS[mo - 1]} de {y}</T>
+        <Display size={26}>{m.trail ? `${m.raceKm} km · ${m.dplus.toLocaleString('pt-BR')} m D+` : `${m.raceKm} km`}</Display>
+      </View>
 
       <Card>
-        {plan.weeks.map(w => {
-          const released = isReleased(plan, w, today);
-          const isOpen = open === w.i;
-          return (
-            <View key={w.i} style={{ borderTopWidth: w.i === plan.weeks[0].i ? 0 : 1, borderTopColor: c.line, paddingVertical: 6 }}>
-              <Pressable accessibilityRole="button" onPress={() => setOpen(isOpen ? null : w.i)} style={{ minHeight: 48, justifyContent: 'center' }}>
-                <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ color: c.ink, fontWeight: '700', fontSize: 16 }}>Semana {w.i + 1}</Text>
-                    <P muted small>{fmtShort(w.start)} · {PHASES[w.phase]}{w.recovery ? ' · recuperação' : ''}{w.paused ? ' · pausa' : ''}</P>
-                  </View>
-                  <Text style={{ color: c.ink, fontWeight: '700', fontSize: 18 }}>{w.target} km{m.trail && w.dplus ? <Text style={{ color: c.muted, fontSize: 14 }}> · {w.dplus} m</Text> : null}</Text>
-                </Row>
-              </Pressable>
-              {isOpen ? (released
-                ? (w.sessions.length ? w.sessions.map(s => <SessionRow key={s.id} s={s} today={today} />) : <P muted small>Sem treinos nesta semana.</P>)
-                : <P muted small style={{ marginBottom: 8 }}>Bloqueada — libera em {fmtShort(releaseDate(plan, w))}. Os treinos são gerados com base no que você fizer até lá.</P>) : null}
+        <Row style={{ justifyContent: 'space-between' }}>
+          <T muted size={13}>Volume por semana</T>
+          <T muted size={13}>pico <Text style={{ fontFamily: f.display, color: c.ink }}>{peak} km</Text></T>
+        </Row>
+        <VolumeBars weeks={plan.weeks} currentIndex={cw?.i ?? null} released={i => isReleased(plan, plan.weeks.find(w => w.i === i)!, today)} onPress={setOpen} />
+        <View style={{ flexDirection: 'row', gap: 4 }}>
+          {PHASES.map((p, i) => phaseWeeks[i] ? (
+            <View key={p} style={{ flex: phaseWeeks[i], gap: 5 }}>
+              <View style={{ height: 4, borderRadius: 4, backgroundColor: cw?.phase === i ? c.accent : i === 3 ? c.line : '#3A4350' }} />
+              <Text numberOfLines={1} style={{ fontSize: 11, fontFamily: cw?.phase === i ? f.semi : f.body, color: cw?.phase === i ? c.ink : c.muted }}>{i === 3 && phaseWeeks[i] < 4 ? 'Polim.' : p}</Text>
             </View>
-          );
-        })}
+          ) : null)}
+        </View>
       </Card>
+
+      <Row>
+        <Stat label="Maior longão" value={`${stats.longestKm} km`} />
+        <Stat label="Feito no ciclo" value={`${stats.doneKm} km`} />
+        <Stat label="Aderência" value={stats.adherence == null ? '—' : `${stats.adherence}%`} />
+      </Row>
+
+      {plan.warnings.map(w => <Notice key={w} tone={/Retomada/.test(w) ? 'info' : 'warn'}>{w}</Notice>)}
+
+      {plan.weeks.map(w => {
+        const released = isReleased(plan, w, today);
+        const isCur = cw?.i === w.i;
+        const isOpen = open === w.i;
+        if (!released) return (
+          <View key={w.i} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderWidth: 1, borderStyle: 'dashed', borderColor: c.line, borderRadius: 20 }}>
+            <Icon name="lock" size={18} color={c.muted} />
+            <View style={{ flex: 1 }}>
+              <T weight="semi" size={14}>Semana {w.i + 1} · {PHASES[w.phase]}</T>
+              <T muted size={12}>Libera em {fmtShort(releaseDate(plan, w))} · ajustada ao que você fizer</T>
+            </View>
+            <T muted size={13}>{w.target} km</T>
+          </View>
+        );
+        return (
+          <Card key={w.i} highlight={isCur} style={{ paddingVertical: 12, gap: 4 }}>
+            <Pressable accessibilityRole="button" onPress={() => setOpen(isOpen ? null : w.i)} style={{ minHeight: 40, justifyContent: 'center' }}>
+              <Row style={{ justifyContent: 'space-between' }}>
+                <View style={{ flex: 1 }}>
+                  <Display size={16}>Semana {w.i + 1}{isCur ? ' · esta semana' : ''}</Display>
+                  <T muted size={12}>{fmtShort(w.start)} · {PHASES[w.phase]}{w.recovery ? ' · recuperação' : ''}{w.paused ? ' · pausa' : ''}</T>
+                </View>
+                <T muted size={13}>{w.target} km{m.trail && w.dplus ? ` · ${w.dplus.toLocaleString('pt-BR')} m` : ''}</T>
+              </Row>
+            </Pressable>
+            {isOpen ? (w.sessions.length ? w.sessions.map(s => <SessionRow key={s.id} s={s} today={today} />) : <T muted size={13}>Sem treinos nesta semana.</T>) : null}
+          </Card>
+        );
+      })}
     </Screen>
   );
 }

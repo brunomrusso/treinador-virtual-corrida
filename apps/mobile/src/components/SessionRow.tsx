@@ -1,51 +1,62 @@
 import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
-import { DAY_SHORT, parseDate, TERRAIN_LABEL, weekday, type Session } from '@tvc/engine';
-import { brand, useColors } from '../theme';
+import { addDays, DAY_SHORT, parseDate, TERRAIN_LABEL, weekday, type Session, type Week } from '@tvc/engine';
+import { c, f, typeColor } from '../theme';
+import { Icon } from './Icon';
 
 export function statusOf(s: Session, today: string) {
   return s.status !== 'pending' ? s.status : s.date < today ? 'missed' : 'pending';
 }
 
-export function SessionRow({ s, today }: { s: Session; today: string }) {
-  const c = useColors();
+export function StatusMark({ status }: { status: string }) {
+  if (status === 'done') return <View accessibilityLabel="feito" style={{ width: 24, height: 24, borderRadius: 99, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}><Icon name="check" size={14} color={c.accentInk} strokeWidth={3} /></View>;
+  if (status === 'skipped') return <View accessibilityLabel="não feito" style={{ width: 24, height: 24, borderRadius: 99, borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.danger, alignItems: 'center', justifyContent: 'center' }}><Icon name="close" size={12} color={c.danger} strokeWidth={2.6} /></View>;
+  return <View accessibilityLabel={status === 'missed' ? 'não registrado' : 'pendente'} style={{ width: 24, height: 24, borderRadius: 99, borderWidth: 1.5, borderColor: status === 'missed' ? c.faint : '#3A4350', borderStyle: status === 'missed' ? 'dashed' : 'solid' }} />;
+}
+
+/** Linha compacta de treino: barra colorida pelo tipo, título, detalhes e status */
+export function SessionRow({ s, today, showDay = true }: { s: Session; today: string; showDay?: boolean }) {
   const st = statusOf(s, today);
   const isToday = s.date === today;
+  const detail = [`${s.km} km`, s.dplus ? `${s.dplus} m D+` : '', s.terrain ? TERRAIN_LABEL[s.terrain].toLowerCase() : '', s.moved ? 'remarcado' : '', st === 'missed' ? 'não registrado' : ''].filter(Boolean).join(' · ');
   return (
     <Pressable accessibilityRole="button" onPress={() => router.push(`/session/${encodeURIComponent(s.id)}`)}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderTopWidth: 1, borderTopColor: c.line, minHeight: 56 }}>
-      <DayBadge date={s.date} highlight={isToday} />
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, opacity: pressed ? 0.7 : 1 })}>
+      {showDay ? <Text style={{ width: 34, fontFamily: isToday ? f.semi : f.body, fontSize: 12, color: isToday ? c.ink : c.muted }}>{DAY_SHORT[weekday(s.date)]}</Text> : null}
+      <View style={{ width: 4, height: 30, borderRadius: 4, backgroundColor: typeColor[s.type] }} />
       <View style={{ flex: 1 }}>
-        <Text style={{ color: c.ink, fontWeight: '700', fontSize: 16 }}>{s.title}</Text>
-        <Text style={{ color: c.muted, fontSize: 14 }}>
-          {s.km} km{s.dplus ? ` · ${s.dplus} m D+` : ''}{s.terrain ? ` · ${TERRAIN_LABEL[s.terrain].toLowerCase()}` : ''}{s.moved ? ' · remarcado' : ''}{st === 'missed' ? ' · não registrado' : ''}
-        </Text>
+        <Text numberOfLines={1} style={{ fontFamily: isToday ? f.semi : f.medium, fontSize: 15, color: st === 'skipped' ? c.muted : c.ink, textDecorationLine: st === 'skipped' ? 'line-through' : 'none' }}>{s.title}</Text>
+        <Text numberOfLines={1} style={{ fontFamily: f.body, fontSize: 12, color: c.muted }}>{detail}</Text>
       </View>
-      <View accessibilityLabel={st} style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderStyle: st === 'missed' ? 'dashed' : 'solid',
-        borderColor: st === 'done' ? brand.ok : st === 'skipped' ? brand.red : c.line, backgroundColor: st === 'done' ? brand.ok : 'transparent' }}>
-        <Text style={{ color: st === 'done' ? '#fff' : brand.red, fontWeight: '700' }}>{st === 'done' ? '✓' : st === 'skipped' ? '✕' : ''}</Text>
-      </View>
+      <StatusMark status={st} />
     </Pressable>
   );
 }
 
-export function RestRow({ date, today }: { date: string; today: string }) {
-  const c = useColors();
+/** Faixa da semana (S T Q Q S S D) com o status de cada dia */
+export function WeekStrip({ week, today }: { week: Week; today: string }) {
+  const letters = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderTopWidth: 1, borderTopColor: c.line, minHeight: 56 }}>
-      <DayBadge date={date} highlight={date === today} />
-      <Text style={{ color: c.muted, fontSize: 16 }}>Descanso</Text>
-    </View>
-  );
-}
-
-function DayBadge({ date, highlight }: { date: string; highlight: boolean }) {
-  const c = useColors();
-  const color = highlight ? c.accentText : c.ink;
-  return (
-    <View style={{ width: 48, alignItems: 'center' }}>
-      <Text style={{ color, fontWeight: '700', fontSize: 14 }}>{DAY_SHORT[weekday(date)]}</Text>
-      <Text style={{ color, fontWeight: '800', fontSize: 22 }}>{parseDate(date).getDate()}</Text>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+      {letters.map((l, i) => {
+        const date = addDays(week.start, i);
+        const s = week.sessions.find(x => x.date === date);
+        const st = s ? statusOf(s, today) : 'rest';
+        const isToday = date === today;
+        const day = parseDate(date).getDate();
+        let style: object = { borderWidth: 1, borderColor: c.line };
+        let content = <Text style={{ fontFamily: f.medium, fontSize: 12, color: st === 'rest' ? c.faint : c.muted }}>{day}</Text>;
+        if (st === 'done') { style = { backgroundColor: c.accent }; content = <Icon name="check" size={14} color={c.accentInk} strokeWidth={3} />; }
+        if (st === 'skipped' || st === 'missed') { style = { borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.danger }; content = <Icon name="close" size={12} color={c.danger} strokeWidth={2.6} />; }
+        if (s && st === 'pending') style = { borderWidth: 1, borderColor: '#3A4350', backgroundColor: c.raised };
+        if (isToday && st !== 'done') { style = { borderWidth: 2, borderColor: c.accent }; content = <Text style={{ fontFamily: f.semi, fontSize: 12, color: c.ink }}>{day}</Text>; }
+        return (
+          <View key={i} style={{ alignItems: 'center', gap: 6 }}>
+            <Text style={{ fontFamily: isToday ? f.semi : f.body, fontSize: 11, color: isToday ? c.ink : c.muted }}>{l}</Text>
+            <View accessibilityLabel={`${day}: ${s ? s.title : 'descanso'}`} style={[{ width: 32, height: 32, borderRadius: 99, alignItems: 'center', justifyContent: 'center' }, style]}>{content}</View>
+          </View>
+        );
+      })}
     </View>
   );
 }

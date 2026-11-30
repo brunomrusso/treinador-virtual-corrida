@@ -7,3 +7,4 @@ export * from './terrain.ts';
 export * from './generate.ts';
 export * from './plan.ts';
 export * from './persistence.ts';
+export * from './stats.ts';

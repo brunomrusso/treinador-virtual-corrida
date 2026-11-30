@@ -226,3 +226,18 @@ test('retomada: quem não parou não é tratado como retomada', () => {
   const p = createPlan({ ...half, pastWeeklyKm: 32 }, TODAY);
   assert.ok(!p.warnings.some(w => /Retomada/.test(w)));
 });
+
+test('estatísticas e duração estimada', async () => {
+  const { planStats, estimateMinutes, fmtDuration } = await import('../src/index.ts');
+  let p = createPlan(half, TODAY);
+  const first = p.weeks[0].sessions[0];
+  p = setSessionStatus(p, first.id, 'done', { realKm: 8 });
+  const st = planStats(p, '2026-12-08');
+  assert.equal(st.doneKm, 8);
+  assert.ok(st.adherence! > 0 && st.adherence! < 100);
+  assert.ok(st.longestKm >= 18);
+  const min = estimateMinutes(half, first);
+  assert.ok(min > first.km * 5 && min < first.km * 8, `min=${min}`);
+  assert.equal(fmtDuration(75), '1h15');
+  assert.equal(fmtDuration(42), "40'");
+});

@@ -1,92 +1,117 @@
 import { router } from 'expo-router';
 import { Text, View } from 'react-native';
-import { addDays, currentWeek, DAY_LONG, parseDate, weekday, weekDoneKm, weekPlannedKm } from '@tvc/engine';
-import { PlanHeader } from '../../src/components/PlanHeader';
+import {
+  currentWeek, DAY_LONG, diffDays, estimateMinutes, fmtDuration, parseDate, PHASES, weekday, weekDoneKm, weekPlannedKm,
+  type Session,
+} from '@tvc/engine';
+import { ElevationProfile, IntensityChart } from '../../src/components/Charts';
+import { Icon } from '../../src/components/Icon';
+import { SessionRow, statusOf, WeekStrip } from '../../src/components/SessionRow';
 import { TerrainPicker } from '../../src/components/TerrainPicker';
-import { RestRow, SessionRow, statusOf } from '../../src/components/SessionRow';
-import { Btn, Card, H, Notice, P, Row, Screen, Tag } from '../../src/components/ui';
+import { Btn, Card, Display, Kicker, Notice, Progress, Row, Screen, Stat, T } from '../../src/components/ui';
+import { useAuth } from '../../src/state/AuthContext';
 import { usePlan } from '../../src/state/PlanContext';
-import { brand, useColors } from '../../src/theme';
+import { c, f, typeLabel } from '../../src/theme';
 
-const fmtDate = (s: string) => `${DAY_LONG[weekday(s)]}, ${parseDate(s).getDate()}/${String(parseDate(s).getMonth() + 1).padStart(2, '0')}`;
+const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const longDate = (s: string) => { const d = parseDate(s); return `${DAY_LONG[weekday(s)][0].toUpperCase()}${DAY_LONG[weekday(s)].slice(1)}, ${d.getDate()} de ${MONTHS[d.getMonth()]}`; };
+const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; };
 
 export default function Today() {
   const { plan, today, setStatus, setTerrain, recovered } = usePlan();
-  const c = useColors();
+  const { session } = useAuth();
   if (!plan) return null;
+  const name = String(session?.user.user_metadata?.display_name ?? '').split(' ')[0];
   const all = plan.weeks.flatMap(w => w.sessions);
   const todayS = all.find(s => s.date === today);
   const next = todayS ?? all.filter(s => s.date >= today && s.status === 'pending').sort((a, b) => (a.date < b.date ? -1 : 1))[0];
   const cw = currentWeek(plan, today);
+  const total = plan.weeks[plan.weeks.length - 1].i + 1;
+  const daysLeft = diffDays(today, plan.profile.raceDate);
   const inj = plan.injury && plan.injury.returnDate > today ? plan.injury : null;
+  const upcoming = all.filter(s => s.date > today && s.id !== next?.id && s.status === 'pending').sort((a, b) => (a.date < b.date ? -1 : 1)).slice(0, 2);
 
   return (
-    <Screen header={<PlanHeader plan={plan} today={today} />}>
+    <Screen>
+      <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <View style={{ flex: 1 }}>
+          <T muted size={13}>{longDate(today)}</T>
+          <Display size={26}>{greeting()}{name ? `, ${name}` : ''}</Display>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 7, paddingHorizontal: 11, borderRadius: 99, backgroundColor: c.raised, borderWidth: 1, borderColor: c.line }}>
+          <Icon name="flag" size={14} color={c.accent} strokeWidth={2.2} />
+          <T size={13}><Text style={{ fontFamily: f.display }}>{Math.max(0, daysLeft)}</Text> dias</T>
+        </View>
+      </Row>
+
+      {cw ? <WeekStrip week={cw} today={today} /> : null}
+
       {inj ? (
         <Notice tone="injury">
-          <P small><Text style={{ fontWeight: '700' }}>Pausa por lesão até {fmtDate(inj.returnDate)}.</Text> Priorize a recuperação; mobilidade e fortalecimento só se não doer. Se a dor persistir ou piorar, procure um médico ou fisioterapeuta.</P>
-          <Btn label="Já estou bem para voltar" kind="ghost" onPress={recovered} style={{ marginTop: 8, alignSelf: 'flex-start' }} />
+          <T size={13} color="#E8C9CD">Pausa por lesão até {longDate(inj.returnDate).toLowerCase()}. Priorize a recuperação; se a dor persistir ou piorar, procure um médico ou fisioterapeuta.</T>
+          <Btn label="Já estou bem para voltar" kind="secondary" onPress={recovered} style={{ alignSelf: 'flex-start', minHeight: 44 }} />
         </Notice>
       ) : null}
 
-      {!todayS && next ? <P muted style={{ marginTop: 14 }}>Hoje é dia de descanso.</P> : null}
-      {next ? (
-        <Card style={{ padding: 0, overflow: 'hidden', marginTop: todayS ? 16 : 8 }}>
-          <Row style={{ padding: 18, paddingBottom: 8, justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'nowrap' }}>
-            <View style={{ flex: 1 }}>
-              <Tag type={next.type} />
-              <View style={{ marginTop: 8 }}><H size={26}>{next.title}</H></View>
-              <P muted small>{next.date === today ? 'Hoje' : `Próximo: ${fmtDate(next.date)}`}{next.dplus ? ` · ${next.dplus} m D+` : ''}</P>
-            </View>
-            <Text style={{ color: c.accentText, fontSize: 56, fontWeight: '800' }}>{next.km}<Text style={{ fontSize: 20, color: c.muted }}> km</Text></Text>
-          </Row>
-          <View style={{ paddingHorizontal: 18, marginTop: -8, marginBottom: 8 }}>
-            <TerrainPicker session={next} onChange={t => setTerrain(next.id, t)} />
-          </View>
-          <View style={{ paddingHorizontal: 18 }}>
-            {next.steps.map((st, i) => <P key={i} style={{ marginVertical: 3 }}>{i + 1}. {st}</P>)}
-          </View>
-          <Row style={{ padding: 18 }}>
-            {statusOf(next, today) === 'done'
-              ? <Text style={{ color: brand.ok, fontWeight: '700', fontSize: 16 }}>Treino feito ✓</Text>
-              : <>
-                <Btn label="Marcar como feito" kind="primary" onPress={() => setStatus(next.id, 'done')} />
-                <Btn label="Opções" onPress={() => router.push(`/session/${encodeURIComponent(next.id)}`)} />
-              </>}
-          </Row>
-        </Card>
-      ) : <Card><H>Sem treinos pendentes</H></Card>}
+      {next ? <TodayCard s={next} isToday={next.date === today} today={today} weekLabel={cw ? `Semana ${cw.i + 1} de ${total} · ${PHASES[cw.phase]}` : ''}
+        onDone={() => setStatus(next.id, 'done')} onTerrain={t => setTerrain(next.id, t)} plan={plan} />
+        : <Card><Display size={22}>Sem treinos pendentes</Display><T muted>Aproveite o descanso.</T></Card>}
 
       {cw ? (
-        <Card>
+        <View style={{ gap: 10 }}>
           <Row style={{ justifyContent: 'space-between' }}>
-            <H>Esta semana</H>
-            <H size={20}>{round(weekDoneKm(cw))} / {round(weekPlannedKm(cw))} km</H>
+            <Display size={17}>Esta semana</Display>
+            <T muted size={13}><Text style={{ fontFamily: f.display, color: c.ink }}>{Math.round(weekDoneKm(cw))}</Text> / {Math.round(weekPlannedKm(cw))} km</T>
           </Row>
-          <View style={{ height: 10, borderRadius: 99, backgroundColor: c.line, overflow: 'hidden', marginVertical: 10 }}>
-            <View style={{ height: '100%', width: `${Math.min(100, (weekDoneKm(cw) / Math.max(1, weekPlannedKm(cw))) * 100)}%`, backgroundColor: brand.ok }} />
-          </View>
-          {[0, 1, 2, 3, 4, 5, 6].map(i => {
-            const date = addDays(cw.start, i);
-            const ss = cw.sessions.filter(s => s.date === date);
-            return ss.length ? ss.map(s => <SessionRow key={s.id} s={s} today={today} />) : <RestRow key={date} date={date} today={today} />;
-          })}
-        </Card>
+          <Progress value={weekDoneKm(cw) / Math.max(1, weekPlannedKm(cw))} />
+          {upcoming.length ? (
+            <Card style={{ paddingVertical: 8, gap: 0 }}>
+              {upcoming.map(s => <SessionRow key={s.id} s={s} today={today} />)}
+            </Card>
+          ) : null}
+        </View>
       ) : null}
 
-      {plan.log.length ? (
-        <Card>
-          <H>Ajustes do treinador</H>
-          {plan.log.slice(0, 3).map((l, i) => (
-            <View key={i} style={{ marginTop: 10 }}>
-              <P muted small>{fmtDate(l.date)}</P>
-              <P>{l.text}</P>
-            </View>
-          ))}
-        </Card>
+      {plan.log[0] ? (
+        <View style={{ gap: 8 }}>
+          <Display size={17}>Ajustes do treinador</Display>
+          {plan.log.slice(0, 2).map((l, i) => <Notice key={i}>{l.text}</Notice>)}
+        </View>
       ) : null}
     </Screen>
   );
 }
 
-const round = (v: number) => Math.round(v * 10) / 10;
+function TodayCard({ s, isToday, today, weekLabel, onDone, onTerrain, plan }: {
+  s: Session; isToday: boolean; today: string; weekLabel: string; onDone: () => void; onTerrain: (t: any) => void; plan: NonNullable<ReturnType<typeof usePlan>['plan']>;
+}) {
+  const done = statusOf(s, today) === 'done';
+  const min = estimateMinutes(plan.profile, s);
+  return (
+    <Card style={{ borderRadius: 24, padding: 18, gap: 14 }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Kicker>{isToday ? 'HOJE' : `PRÓXIMO · ${DAY_LONG[weekday(s.date)].toUpperCase()}`} · {typeLabel[s.type].toUpperCase()}</Kicker>
+        <T muted size={12}>{weekLabel}</T>
+      </Row>
+      <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Display size={22}>{s.title}</Display>
+          {!isToday ? <T muted size={13}>Hoje é dia de descanso</T> : null}
+        </View>
+        <Text style={{ fontFamily: f.display, fontSize: 54, lineHeight: 56, color: c.ink, letterSpacing: -2 }}>{s.km}<Text style={{ fontSize: 18, color: c.muted, letterSpacing: 0 }}> km</Text></Text>
+      </Row>
+      {s.terrain === 'trail' && s.dplus > 0 ? <ElevationProfile session={s} /> : <IntensityChart session={s} height={48} />}
+      <Row>
+        <Stat label="Tempo est." value={fmtDuration(min)} />
+        {s.dplus ? <Stat label="Subida" value={`${s.dplus} m`} /> : <Stat label="Intensidade" value={s.type === 'quality' ? 'Forte' : 'Leve'} />}
+        {s.terrain === 'trail' && s.dplus ? <Stat label="Km-esforço" value={`${Math.round((s.km + s.dplus / 100) * 2) / 2}`} /> : null}
+      </Row>
+      <TerrainPicker session={s} onChange={onTerrain} />
+      <Row>
+        <Btn label="Ver treino" onPress={() => router.push(`/session/${encodeURIComponent(s.id)}`)} style={{ flex: 1 }} />
+        {done ? <View style={{ paddingHorizontal: 16, height: 52, borderRadius: 16, borderWidth: 1, borderColor: c.accent, flexDirection: 'row', gap: 6, alignItems: 'center' }}><Icon name="check" size={16} color={c.accent} /><T weight="semi" color={c.accent}>Feito</T></View>
+          : <Btn label="Feito" icon="check" kind="secondary" onPress={onDone} style={{ width: 112 }} />}
+      </Row>
+    </Card>
+  );
+}

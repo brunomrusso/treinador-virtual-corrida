@@ -1,10 +1,13 @@
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { supabase } from '../../src/lib/supabase';
-import { Band, Btn, Card, Chips, Field, H, P, Screen } from '../../src/components/ui';
+import { View } from 'react-native';
 import { notify } from '../../src/lib/notify';
+import { supabase } from '../../src/lib/supabase';
+import { Btn, Display, Field, IconBtn, Segmented, Screen, T } from '../../src/components/ui';
 
 export default function Login() {
-  const [mode, setMode] = useState<'in' | 'up'>('in');
+  const params = useLocalSearchParams<{ mode?: string }>();
+  const [mode, setMode] = useState<'in' | 'up'>(params.mode === 'in' ? 'in' : 'up');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -28,15 +31,21 @@ export default function Login() {
 
   const invalid = !email.includes('@') || password.length < 6 || (mode === 'up' && !name.trim());
   return (
-    <Screen header={<Band title="Treinador de corrida" sub="Sua planilha de corrida, que se adapta a você." />}>
-      <Card>
-        <Chips options={[['in', 'Entrar'], ['up', 'Criar conta']]} value={mode} onChange={setMode} />
-        {mode === 'up' ? <Field label="Nome" value={name} onChangeText={setName} autoComplete="name" /> : null}
-        <Field label="E-mail" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
-        <Field label="Senha" value={password} onChangeText={setPassword} secureTextEntry autoComplete={mode === 'in' ? 'password' : 'new-password'} hint={mode === 'up' ? 'Mínimo de 6 caracteres.' : undefined} />
-        <Btn label={mode === 'in' ? 'Entrar' : 'Criar conta'} kind="primary" onPress={submit} disabled={invalid || busy} style={{ marginTop: 20 }} />
-      </Card>
-      <P muted small style={{ textAlign: 'center', marginTop: 20 }}>Seus treinos ficam salvos na sua conta e aparecem em qualquer aparelho.</P>
+    <Screen footer={<Btn label={busy ? 'Aguarde…' : mode === 'in' ? 'Entrar' : 'Criar conta'} onPress={submit} disabled={invalid || busy} />}>
+      <View style={{ flexDirection: 'row' }}>
+        <IconBtn icon="back" label="Voltar" onPress={() => (router.canGoBack() ? router.back() : router.replace('/welcome'))} />
+      </View>
+      <View style={{ gap: 6 }}>
+        <Display size={30}>{mode === 'in' ? 'Bem-vindo de volta' : 'Crie sua conta'}</Display>
+        <T muted>{mode === 'in' ? 'Seu plano está esperando por você.' : 'Leva 2 minutos. Depois montamos seu plano.'}</T>
+      </View>
+      <Segmented options={[['up', 'Criar conta'], ['in', 'Entrar']]} value={mode} onChange={setMode} />
+      <View style={{ gap: 16 }}>
+        {mode === 'up' ? <Field label="Nome" value={name} onChangeText={setName} autoComplete="name" placeholder="Como quer ser chamado" /> : null}
+        <Field label="E-mail" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" placeholder="voce@email.com" />
+        <Field label="Senha" value={password} onChangeText={setPassword} secureTextEntry autoComplete={mode === 'in' ? 'password' : 'new-password'} placeholder="Mínimo de 6 caracteres" />
+      </View>
+      <T muted size={12} style={{ textAlign: 'center' }}>Seus treinos ficam salvos na sua conta e aparecem em qualquer aparelho.</T>
     </Screen>
   );
 }
