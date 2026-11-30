@@ -223,7 +223,7 @@ function DoneSummary({ s, profile }: { s: Session; profile: AthleteProfile }) {
       {hrCheck(profile, s) ? <Notice tone="warn">{hrCheck(profile, s)!}</Notice> : null}
       {s.activityIds?.length ? <RouteMap activityIds={s.activityIds} /> : null}
       {s.activityIds?.length ? (
-        <Text accessibilityRole="link" onPress={() => Linking.openURL(stravaActivityUrl(s.activityIds![0]))} style={{ color: '#FC4C02', fontFamily: f.semi, fontSize: 13 }}>Ver no Strava</Text>
+        <Text accessibilityRole="link" onPress={() => Linking.openURL(stravaActivityUrl(s.activityIds![0]))} style={{ color: '#FC5200', fontFamily: f.semi, fontSize: 14, textDecorationLine: 'underline' }}>View on Strava</Text>
       ) : null}
     </Card>
   );
