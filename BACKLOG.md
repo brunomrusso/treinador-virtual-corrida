@@ -1,0 +1,54 @@
+# Backlog
+
+Prioridade de cima para baixo. Atualizado em 30/11/2026.
+
+## P1 — Antes de convidar os primeiros usuários
+
+### Privacidade e LGPD (obrigatório)
+- [ ] Consentimento explícito para dados de saúde (lesões, FC, exame) no cadastro
+- [ ] Política de privacidade e termos de uso (links no cadastro e no Perfil)
+- [ ] Excluir conta e todos os dados pelo app (LGPD; exigido pela App Store)
+- [ ] Webhook de desautorização do Strava: apagar tokens quando o atleta revoga pelo Strava
+
+### Segurança
+- [ ] Supabase: religar confirmação de e-mail; Site URL = endereço do Render
+- [ ] Supabase: proteção contra senhas vazadas e limite de tentativas de login
+- [ ] Edge Function `strava`: restringir CORS ao domínio do app
+
+### Robustez técnica
+- [ ] GitHub Actions: rodar testes do motor + checagem de tipos (motor e app) a cada push
+- [ ] Conflito entre dois aparelhos: checar `revision` no `save_plan_state` e recarregar se mudou
+- [ ] Monitoramento de erros (Sentry) no app
+
+## P2 — Escala e custo
+- [ ] Strava por webhooks (aviso de atividade nova) em vez de consultar ao abrir o app — limite de chamadas do Strava
+- [ ] Salvar só semanas/treinos alterados (hoje grava o plano inteiro, com variantes de trail)
+- [ ] Rotina diária no servidor (Edge Function + cron): avaliar semana, sincronizar Strava, disparar notificações
+- [ ] Strava: pedir aprovação para mais de 10 atletas (análise sem prazo garantido)
+
+## P3 — Funcionalidades que vendem e retêm
+- [ ] Mostrar resumo do plano antes de pedir cadastro (conversão) + período grátis e assinatura (paywall)
+- [ ] App instalável (EAS Build: APK Android; TestFlight/iOS exige conta Apple) + notificações push
+- [ ] Conectar Strava também no app nativo (hoje só pelo site)
+- [ ] Aba Evolução: volume feito × planejado, sequência de semanas cumpridas, evolução do limiar nos testes
+- [ ] Força e mobilidade: 2 sessões curtas/semana (prevenção de lesão; descida e tornozelo no trail)
+- [ ] Estratégia de prova: ritmo por trecho (rua); nutrição por hora e por posto (ultra)
+- [ ] "Por que este treino?" em cada sessão
+- [ ] Ajuste por calor: avisar para correr por FC/esforço em dia quente
+- [ ] Garmin: exportar treino em .FIT (cópia via USB) agora; Training API quando a Garmin reabrir inscrições
+
+## P4 — Visual e uso
+- [ ] Remarcar treino arrastando na faixa da semana; deslizar entre semanas na aba Hoje
+- [ ] Telas de carregamento com o formato do conteúdo; estados vazios melhores
+- [ ] Nome e identidade definitivos (ícone, tela de abertura); "Passada" é provisório
+- [ ] Botão oficial "Connect with Strava" (guia de marca) e descrição correta do app no Strava
+- [ ] Funcionar sem internet: guardar a semana no aparelho
+
+## Negócio
+- [ ] Modo assessoria: treinador acompanha vários alunos, ajusta treinos, vê quem não treinou (papel `coach` já previsto no banco)
+- [ ] Revisar as regras do motor com um treinador de corrida antes do lançamento
+
+## Feito (30/11/2026)
+Motor de treino com testes · Supabase multiusuário com RLS · app Expo (web no Render) · visual premium escuro ·
+trail com trilha/esteira/rua · retomada após pausa · Strava (importar corridas) · feedback do treino ·
+zonas de ritmo/FC/esforço + testes de avaliação · calendário de provas (A/B/C) · seletor de data
