@@ -27,8 +27,9 @@ export function DateField({ label, value, onChange, min, max }: { label: string;
   const shift = (n: number) => setMonth(({ y, m }) => { const d = new Date(y, m + n, 1); return { y: d.getFullYear(), m: d.getMonth() }; });
   const today = toISO(new Date());
 
+  // Sem flex: 1 aqui — numa coluna rolável isso encolhe o bloco e o calendário aberto passa por cima do resto
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ alignSelf: 'stretch' }}>
       <Label>{label}</Label>
       <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${value ? fmtDateLong(value) : 'escolher data'}`} onPress={() => setOpen(!open)}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, borderRadius: 14, borderWidth: 1, borderColor: open ? c.accent : c.line, backgroundColor: c.surface, paddingHorizontal: 14 }}>
