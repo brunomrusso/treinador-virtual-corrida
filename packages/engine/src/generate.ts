@@ -92,7 +92,9 @@ export function generateWeeks(p: AthleteProfile, ctx: GenerateContext): Generate
       let used = longKm, rot = 0;
       const qs = new Map<number, Workout>();
       // Teste de avaliação: na semana de recuperação a cada 8 semanas (descansado) e, sem prova recente, na 1ª semana
-      const testWeek = phase < 3 && i < N - taper - 1 && ((recovery && i % 8 === 7) || (i === 0 && k === 0 && !p.recentTime && p.level !== 'ini' && N > 8));
+      // Quem volta de pausa não testa na 1ª semana (estaria destreinado e o teste sairia baixo): testa na 1ª recuperação
+      const baseline = !p.recentTime && p.level !== 'ini' && N > 8 && (m.returning ? recovery && i === 3 : i === 0 && k === 0);
+      const testWeek = phase < 3 && i < N - taper - 1 && ((recovery && i % 8 === 7) || baseline);
       let testPlaced = false;
       for (const s of slots) if (s.role === 'q' && !skipQ) {
         const w = testWeek && !testPlaced ? testWorkout(p, m, testKindFor(p))

@@ -370,3 +370,10 @@ test('FC: treino leve com FC média acima da Z2 gera alerta', async () => {
   assert.equal(done.realAvgHr, 162);
   assert.match(hrCheck(withHr, done)!, /acima da Z2/);
 });
+
+test('testes: quem volta de pausa faz o teste inicial na 1ª semana de recuperação, não na 1ª semana', () => {
+  const back: AthleteProfile = { level: 'int', years: 6, weeklyKm: 0, pastWeeklyKm: 50, monthsOff: 3, mode: 'road', goalDist: 21.1, raceDate: '2027-04-11', daysPerWeek: 4, availDays: [0, 1, 3, 5, 6], longDay: 6, release: 'weekly' };
+  const p = createPlan(back, TODAY);
+  assert.ok(!p.weeks[0].sessions.some(s => s.test));
+  assert.ok(p.weeks[3].sessions.some(s => s.test));
+});
