@@ -1,6 +1,6 @@
 # Backlog
 
-Prioridade de cima para baixo. Atualizado em 01/12/2026.
+Prioridade de cima para baixo. Atualizado em 30/11/2026.
 
 ## P1 — Antes de convidar os primeiros usuários
 
@@ -26,7 +26,7 @@ Prioridade de cima para baixo. Atualizado em 01/12/2026.
 - [x] Strava por webhooks: corridas guardadas no banco em tempo real; app só consulta o Strava se a última consulta tiver mais de 6 h
 - [x] Mapa do percurso (trajeto do Strava) no treino feito
 - [ ] Mapa com fundo de ruas (Mapbox/OpenStreetMap) — hoje só o desenho do trajeto
-- [ ] Salvar só semanas/treinos alterados (hoje grava o plano inteiro, com variantes de trail)
+- [x] Salvar só semanas/treinos alterados (`save_plan_delta`; cai no salvamento completo se a migration não estiver aplicada)
 - [ ] Rotina diária no servidor (Edge Function + cron): avaliar semana, sincronizar Strava, disparar notificações
 - [ ] Strava: pedir aprovação para mais de 10 atletas (análise sem prazo garantido)
 
@@ -34,10 +34,10 @@ Prioridade de cima para baixo. Atualizado em 01/12/2026.
 - [ ] Mostrar resumo do plano antes de pedir cadastro (conversão) + período grátis e assinatura (paywall)
 - [ ] App instalável (EAS Build: APK Android; TestFlight/iOS exige conta Apple) + notificações push
 - [ ] Conectar Strava também no app nativo (hoje só pelo site)
-- [ ] Aba Evolução: volume feito × planejado, sequência de semanas cumpridas, evolução do limiar nos testes
+- [x] Aba Evolução: volume feito × planejado, sequência de semanas cumpridas, evolução do limiar nos testes
 - [ ] Força e mobilidade: 2 sessões curtas/semana (prevenção de lesão; descida e tornozelo no trail)
 - [ ] Estratégia de prova: ritmo por trecho (rua); nutrição por hora e por posto (ultra)
-- [ ] "Por que este treino?" em cada sessão
+- [x] "Por que este treino?" em cada sessão
 - [ ] Ajuste por calor: avisar para correr por FC/esforço em dia quente
 - [ ] Garmin: exportar treino em .FIT (cópia via USB) agora; Training API quando a Garmin reabrir inscrições
 
@@ -45,7 +45,8 @@ Prioridade de cima para baixo. Atualizado em 01/12/2026.
 - [ ] Remarcar treino arrastando na faixa da semana; deslizar entre semanas na aba Hoje
 - [ ] Telas de carregamento com o formato do conteúdo; estados vazios melhores
 - [ ] Nome e identidade definitivos (ícone, tela de abertura); "Passada" é provisório
-- [ ] Botão oficial "Connect with Strava" (guia de marca) e descrição correta do app no Strava
+- [x] Botão oficial "Connect with Strava" e logo "Powered by Strava" (guia de marca)
+- [ ] Descrição correta do app no painel do Strava
 - [ ] Funcionar sem internet: guardar a semana no aparelho
 
 ## Negócio

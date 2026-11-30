@@ -84,3 +84,24 @@ export function VolumeBars({ weeks, currentIndex, released, onPress }: { weeks: 
     </View>
   );
 }
+
+/** Planejado × feito por semana: contorno = planejado, preenchido = feito. */
+export function DoneVsPlannedBars({ weeks, height = 120 }: { weeks: { i: number; planned: number; done: number; complete: boolean; current: boolean; paused: boolean }[]; height?: number }) {
+  const max = Math.max(1, ...weeks.map(w => Math.max(w.planned, w.done)));
+  return (
+    <View style={{ gap: 6 }}>
+      <View accessible accessibilityLabel="Quilômetros planejados e feitos por semana" style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, height }}>
+        {weeks.map(w => (
+          <View key={w.i} style={{ flex: 1, height: '100%', justifyContent: 'flex-end' }}>
+            <View style={{ height: `${Math.max(3, (w.planned / max) * 100)}%`, borderRadius: 3, borderWidth: 1, borderColor: w.paused ? c.lineSoft : '#3A4350', borderStyle: w.paused ? 'dashed' : 'solid' }} />
+            <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: `${(Math.min(w.done, max) / max) * 100}%`, borderRadius: 3,
+              backgroundColor: w.current ? c.accent : w.complete ? c.easy : c.mid, opacity: w.current ? 1 : 0.9 }} />
+          </View>
+        ))}
+      </View>
+      <View style={{ flexDirection: 'row', gap: 4 }}>
+        {weeks.map(w => <Text key={w.i} numberOfLines={1} style={{ flex: 1, textAlign: 'center', fontSize: 10, fontFamily: w.current ? f.semi : f.body, color: w.current ? c.ink : c.faint }}>{weeks.length > 12 && w.i % 2 ? '' : w.i + 1}</Text>)}
+      </View>
+    </View>
+  );
+}

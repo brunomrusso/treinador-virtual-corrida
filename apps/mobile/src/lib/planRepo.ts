@@ -1,4 +1,4 @@
-import { fromRows, toRows, type Injury, type PlanState } from '@tvc/engine';
+import { diffRows, fromRows, toRows, type Injury, type PlanState } from '@tvc/engine';
 import { supabase } from './supabase';
 
 export interface StoredPlan { id: string; state: PlanState; updatedAt: string }
@@ -21,13 +21,16 @@ export async function loadActivePlan(): Promise<StoredPlan | null> {
 }
 
 /**
- * Grava o estado completo do plano numa transação (função save_plan_state no banco).
+ * Grava o plano numa transação. Com `prev` (último estado gravado), manda só o que mudou (save_plan_delta);
+ * sem ele, ou se o banco ainda não tiver essa função, grava o estado completo (save_plan_state).
  * `base` é a versão (updated_at) em que este aparelho carregou o plano: se o banco tiver outra, é conflito.
  * Devolve a nova versão.
  */
-export async function savePlan(id: string, state: PlanState, base: string | null): Promise<string | null> {
-  let { data, error } = await supabase.rpc('save_plan_state', { ...toRows(id, state), p_base: base });
-  // Banco ainda sem a migration de conflito (função antiga, sem p_base): grava do jeito antigo
+export async function savePlan(id: string, state: PlanState, base: string | null, prev: PlanState | null = null): Promise<string | null> {
+  let { data, error } = await supabase.rpc('save_plan_delta', { ...diffRows(id, prev, state), p_base: base });
+  // Banco ainda sem a migration incremental: grava o plano inteiro
+  if (error?.code === 'PGRST202') ({ data, error } = await supabase.rpc('save_plan_state', { ...toRows(id, state), p_base: base }));
+  // Banco ainda sem a migration de conflito (função antiga, sem p_base)
   if (error?.code === 'PGRST202') ({ data, error } = await supabase.rpc('save_plan_state', toRows(id, state)));
   if (error) {
     if (error.code === '40001' || /conflict/i.test(error.message)) throw new PlanConflictError();

@@ -12,3 +12,5 @@ export * from './activities.ts';
 export * from './zones.ts';
 export * from './races.ts';
 export * from './geo.ts';
+export * from './progress.ts';
+export * from './why.ts';

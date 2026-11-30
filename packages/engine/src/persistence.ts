@@ -30,6 +30,34 @@ export function toRows(planId: string, st: PlanState) {
   return { p_plan: plan, p_weeks: weeks, p_sessions: sessions, p_events: events };
 }
 
+export interface PlanDelta {
+  p_plan: PlanRow; p_weeks: WeekRow[]; p_sessions: SessionRow[];
+  p_del_weeks: number[]; p_del_sessions: string[];
+  /** null = eventos não mudaram */
+  p_events: EventRow[] | null;
+}
+
+/**
+ * Só o que mudou entre o último estado gravado (`prev`) e o novo: semanas e treinos alterados ou novos,
+ * ids removidos e, se mudaram, os avisos. Sem `prev` (plano novo), manda tudo.
+ */
+export function diffRows(planId: string, prev: PlanState | null, next: PlanState): PlanDelta {
+  const n = toRows(planId, next);
+  if (!prev) return { p_plan: n.p_plan, p_weeks: n.p_weeks, p_sessions: n.p_sessions, p_del_weeks: [], p_del_sessions: [], p_events: n.p_events };
+  const o = toRows(planId, prev);
+  const oldW = new Map(o.p_weeks.map(w => [w.idx, JSON.stringify(w)]));
+  const oldS = new Map(o.p_sessions.map(x => [x.id, JSON.stringify(x)]));
+  const newW = new Set(n.p_weeks.map(w => w.idx)), newS = new Set(n.p_sessions.map(x => x.id));
+  return {
+    p_plan: n.p_plan,
+    p_weeks: n.p_weeks.filter(w => oldW.get(w.idx) !== JSON.stringify(w)),
+    p_sessions: n.p_sessions.filter(x => oldS.get(x.id) !== JSON.stringify(x)),
+    p_del_weeks: o.p_weeks.map(w => w.idx).filter(i => !newW.has(i)),
+    p_del_sessions: o.p_sessions.map(x => x.id).filter(id => !newS.has(id)),
+    p_events: JSON.stringify(o.p_events) === JSON.stringify(n.p_events) ? null : n.p_events,
+  };
+}
+
 /** Linhas do banco → estado do motor. Postgres devolve numeric como string; por isso o Number(). */
 export function fromRows(plan: PlanRow, weeks: WeekRow[], sessions: SessionRow[], events: EventRow[]): PlanState {
   const ws: Week[] = [...weeks].sort((a, b) => a.idx - b.idx).map(w => ({

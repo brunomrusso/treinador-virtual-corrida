@@ -1,8 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Linking, Text, View } from 'react-native';
+import { Linking, Pressable, Text, View } from 'react-native';
 import {
-  addDays, DAY_LONG, DAY_SHORT, estimateMinutes, fmtDuration, fmtPace, freeDaysForMakeup, hrCheck, kmDelta, parseDate, parseTime, previewTest, stepZones, targetLabel, weekday,
+  addDays, whySession, DAY_LONG, DAY_SHORT, estimateMinutes, fmtDuration, fmtPace, freeDaysForMakeup, hrCheck, kmDelta, parseDate, parseTime, previewTest, stepZones, targetLabel, weekday,
   type AthleteProfile, type Feeling, type Session,
 } from '@tvc/engine';
 import { ElevationProfile, IntensityChart } from '../../src/components/Charts';
@@ -10,6 +10,7 @@ import { statusOf } from '../../src/components/SessionRow';
 import { TerrainPicker } from '../../src/components/TerrainPicker';
 import { RouteMap } from '../../src/components/RouteMap';
 import { PoweredByStrava } from '../../src/components/StravaBrand';
+import { Icon } from '../../src/components/Icon';
 import { Btn, Card, Choice, Display, Field, FieldRow, IconBtn, Label, Notice, Row, Screen, Stat, StatGrid, T, Tag } from '../../src/components/ui';
 import { notify } from '../../src/lib/notify';
 import { stravaActivityUrl } from '../../src/lib/strava';
@@ -109,6 +110,8 @@ export default function SessionScreen() {
       </Card>
 
       <TerrainPicker session={s} onChange={t => setTerrain(s.id, t)} />
+
+      <WhyCard lines={whySession(plan, s.id)} />
 
       {st === 'done' ? <DoneSummary s={s} profile={plan.profile} /> : null}
       {st === 'done' && s.test && mode === 'view' && !testRecorded ? (
@@ -229,6 +232,23 @@ function DoneSummary({ s, profile }: { s: Session; profile: AthleteProfile }) {
           <PoweredByStrava />
         </View>
       ) : null}
+    </Card>
+  );
+}
+
+/** "Por que este treino?": explicação simples, recolhida por padrão. */
+function WhyCard({ lines }: { lines: string[] }) {
+  const [open, setOpen] = useState(false);
+  if (!lines.length) return null;
+  return (
+    <Card style={{ paddingVertical: 12 }}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36 }}>
+        <Icon name="info" size={18} color={c.accent} />
+        <T weight="semi" size={14} style={{ flex: 1 }}>Por que este treino?</T>
+        <T muted size={13}>{open ? 'fechar' : 'ver'}</T>
+      </Pressable>
+      {open ? lines.map((x, i) => <T key={i} size={13} color="#C9D0D9">{x}</T>) : null}
     </Card>
   );
 }

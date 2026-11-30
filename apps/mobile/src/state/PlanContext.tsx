@@ -47,6 +47,8 @@ export function PlanProvider({ children }: { children: ReactNode }) {
 
   // Versão do plano no banco que este aparelho conhece, e fila para gravar uma mudança de cada vez
   const baseRef = useRef<string | null>(null);
+  // Último estado confirmado no banco: a próxima gravação manda só a diferença em relação a ele
+  const savedRef = useRef<PlanState | null>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const reloadRef = useRef<() => Promise<void>>(async () => {});
 
@@ -54,7 +56,10 @@ export function PlanProvider({ children }: { children: ReactNode }) {
   const commit = useCallback(async (next: PlanState, prev: PlanState | null) => {
     setPlan(next);
     const job = queue.current.catch(() => {}).then(async () => {
-      try { baseRef.current = await savePlan(planId.current!, next, baseRef.current); }
+      try {
+        baseRef.current = await savePlan(planId.current!, next, baseRef.current, savedRef.current);
+        savedRef.current = next;
+      }
       catch (e: any) {
         if (e instanceof PlanConflictError) {
           notify('Plano atualizado em outro aparelho', 'Carregamos a versão mais recente. Se a sua última alteração não aparecer, faça de novo.');
@@ -69,13 +74,14 @@ export function PlanProvider({ children }: { children: ReactNode }) {
 
   const reload = useCallback(async () => {
     if (authLoading) return;
-    if (!userId) { setPlan(null); planId.current = null; setLoading(false); setLoadedFor(null); return; }
+    if (!userId) { setPlan(null); planId.current = null; savedRef.current = null; setLoading(false); setLoadedFor(null); return; }
     setLoading(true);
     try {
       const stored = await loadActivePlan();
-      if (!stored) { setPlan(null); planId.current = null; baseRef.current = null; return; }
+      if (!stored) { setPlan(null); planId.current = null; baseRef.current = null; savedRef.current = null; return; }
       planId.current = stored.id;
       baseRef.current = stored.updatedAt;
+      savedRef.current = stored.state;
       const { state, adapted } = autoAdapt(stored.state, today);
       if (state !== stored.state) await commit(state, stored.state).catch(() => {});
       else setPlan(state);
@@ -132,6 +138,7 @@ export function PlanProvider({ children }: { children: ReactNode }) {
       await archiveActivePlan();
       planId.current = Crypto.randomUUID();
       baseRef.current = null;
+      savedRef.current = null;
       await commit(createPlan(p, today), null);
     },
     setStatus: async (id, status, extra) => { if (plan) await commit(setSessionStatus(plan, id, status, extra), plan); },
@@ -159,7 +166,7 @@ export function PlanProvider({ children }: { children: ReactNode }) {
       const done = already ? plan : setSessionStatus(plan, sessionId, 'done', { realMin: Math.round(input.minutes), realAvgHr: input.avgHr ?? null, source: 'manual' });
       await commit(recordTest(done, kind, input, today, apply, sessionId), plan);
     },
-    reset: async () => { await archiveActivePlan(); planId.current = null; setPlan(null); },
+    reset: async () => { await archiveActivePlan(); planId.current = null; savedRef.current = null; setPlan(null); },
   };
   return <PlanCtx.Provider value={value}>{children}</PlanCtx.Provider>;
 }

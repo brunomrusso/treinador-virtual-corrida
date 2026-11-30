@@ -455,3 +455,64 @@ test('mapa: decodifica o trajeto do Strava e cabe na caixa', async () => {
   for (const [x, y] of line) { assert.ok(x >= 0 && x <= 300); assert.ok(y >= 0 && y <= 180); }
   assert.ok(line[0][1] > line[2][1], 'norte fica para cima');
 });
+
+// ---------- Evolução, "por que este treino?" e gravação só do que mudou ----------
+import { progress, whySession, diffRows, toRows, recordTest as recordTestFn } from '../src/index.ts';
+
+test('evolução: planejado × feito, sequência de semanas cumpridas e testes', () => {
+  let st = createPlan(half, TODAY);
+  const later = addDays(TODAY, 21); // 3 semanas depois (ainda na 4ª semana)
+  // cumpre as semanas 1 e 2 inteiras, falha a 3ª
+  for (const w of st.weeks.slice(0, 2)) for (const s of w.sessions) st = setSessionStatus(st, s.id, 'done', { realKm: s.km, realMin: 40 });
+  const pr = progress(st, later);
+  assert.equal(pr.weeks.length, 4);
+  assert.ok(pr.weeks[0].complete && pr.weeks[1].complete && !pr.weeks[2].complete);
+  assert.equal(pr.streak, 0, 'semana 3 terminou sem cumprir: sequência zera');
+  assert.equal(pr.bestStreak, 2);
+  assert.ok(pr.doneKm > 0 && pr.doneMin > 0 && pr.doneCount > 0);
+  const p2 = progress(st, addDays(TODAY, 10));
+  assert.equal(p2.streak, 2, 'semana em andamento já cumprida conta');
+  assert.equal(progress(st, addDays(TODAY, 15)).streak, 2, 'semana em andamento ainda não cumprida não quebra a sequência');
+
+  st = recordTestFn(st, '3k', { km: 3, minutes: 13 }, TODAY, true);
+  st = recordTestFn(st, '3k', { km: 3, minutes: 12.5 }, addDays(TODAY, 8), true);
+  const p3 = progress(st, addDays(TODAY, 10));
+  assert.equal(p3.tests.length, 2);
+  assert.ok(p3.thresholdChangePct! > 0, 'teste mais rápido = limiar melhorou');
+});
+
+test('por que este treino: explica tipo, fase e recuperação', () => {
+  const st = createPlan(half, TODAY);
+  const long = all(st).find(s => s.type === 'long')!;
+  const why = whySession(st, long.id);
+  assert.ok(why.some(x => /Longão/.test(x)));
+  assert.ok(why.some(x => /Faltam \d+ semanas/.test(x)));
+  const rec = st.weeks.find(w => w.recovery)!;
+  assert.ok(whySession(st, rec.sessions[0].id).some(x => /recuperação/.test(x)));
+  const q = all(st).find(s => s.type === 'quality' && !s.test)!;
+  assert.ok(whySession(st, q.id).length >= 2);
+  const trail = createPlan({ ...trailBeginner, level: 'int', weeklyKm: 30 }, TODAY);
+  const tq = all(trail).find(s => s.type === 'quality' && !s.test)!;
+  assert.ok(whySession(trail, tq.id)[0].length > 20);
+  assert.deepEqual(whySession(st, 'nao-existe'), []);
+});
+
+test('gravação: só manda o que mudou', () => {
+  const st = createPlan(half, TODAY);
+  const full = diffRows('p1', null, st);
+  assert.equal(full.p_sessions.length, toRows('p1', st).p_sessions.length);
+  const s = all(st)[0];
+  const next = setSessionStatus(st, s.id, 'done', { realKm: 7 });
+  const d = diffRows('p1', st, next);
+  assert.equal(d.p_sessions.length, 1);
+  assert.equal(d.p_sessions[0].id, s.id);
+  assert.equal(d.p_weeks.length, 0);
+  assert.deepEqual(d.p_del_sessions, []);
+  assert.equal(d.p_events, null);
+  // readaptar o perfil troca os ids dos treinos futuros: novos entram, antigos saem
+  const re = updateProfile(next, TODAY, { ...half, daysPerWeek: 5, availDays: [0, 1, 2, 3, 4, 5, 6] });
+  const d2 = diffRows('p1', next, re);
+  assert.ok(d2.p_sessions.length > 0 && d2.p_del_sessions.length > 0);
+  assert.ok(d2.p_events !== null);
+  assert.equal(diffRows('p1', re, re).p_sessions.length, 0);
+});
