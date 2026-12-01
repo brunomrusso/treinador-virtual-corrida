@@ -22,7 +22,9 @@ if (web) {
 /** Registra o service worker (só no site publicado; em desenvolvimento atrapalharia o recarregamento). */
 export function registerServiceWorker() {
   if (!web || !('serviceWorker' in navigator) || process.env.NODE_ENV !== 'production') return;
-  window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => { /* sem SW: o app funciona igual */ }); });
+  const go = () => { navigator.serviceWorker.register('/sw.js').catch(() => { /* sem SW: o app funciona igual */ }); };
+  // O código do app pode rodar depois do "load" da página: nesse caso, registra na hora
+  if (document.readyState === 'complete') go(); else window.addEventListener('load', go, { once: true });
 }
 
 export function isStandalone() {
