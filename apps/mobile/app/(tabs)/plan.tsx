@@ -4,7 +4,7 @@ import { athleteModel, currentWeek, fmtShort, isReleased, PHASES, planStats, rel
 import { VolumeBars } from '../../src/components/Charts';
 import { Icon } from '../../src/components/Icon';
 import { SessionRow } from '../../src/components/SessionRow';
-import { Card, Display, Notice, Row, Screen, Stat, T } from '../../src/components/ui';
+import { Card, Display, Notice, Row, Screen, Stat, T, PageHeader } from '../../src/components/ui';
 import { usePlan } from '../../src/state/PlanContext';
 import { c, f } from '../../src/theme';
 
@@ -23,10 +23,7 @@ export default function PlanScreen() {
 
   return (
     <Screen>
-      <View style={{ gap: 4 }}>
-        <T muted size={13}>{plan.profile.raceName || (m.trail ? 'Prova de trail' : 'Prova-alvo')} · {d} de {MONTHS[mo - 1]} de {y}</T>
-        <Display size={26}>{m.trail ? `${m.raceKm} km · ${m.dplus.toLocaleString('pt-BR')} m D+` : `${m.raceKm} km`}</Display>
-      </View>
+      <PageHeader title="Plano" subtitle={`${plan.profile.raceName || (m.trail ? 'Prova de trail' : 'Prova-alvo')} · ${d} de ${MONTHS[mo - 1]} de ${y} · ${m.trail ? `${m.raceKm} km · ${m.dplus.toLocaleString('pt-BR')} m D+` : `${m.raceKm} km`}`} />
 
       <Card>
         <Row style={{ justifyContent: 'space-between' }}>

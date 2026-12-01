@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import { fmtDuration, fmtPace, fmtShort, progress, type TestKind } from '@tvc/engine';
 import { DoneVsPlannedBars } from '../../src/components/Charts';
-import { Card, Display, Kicker, Row, Screen, StatGrid, T } from '../../src/components/ui';
+import { Card, Display, Row, Screen, StatGrid, T, PageHeader } from '../../src/components/ui';
 import { usePlan } from '../../src/state/PlanContext';
 import { c } from '../../src/theme';
 
@@ -19,11 +19,9 @@ export default function ProgressScreen() {
 
   return (
     <Screen>
-      <View style={{ gap: 4 }}>
-        <Kicker>Evolução</Kicker>
-        <Display size={26}>{pr.doneCount ? `${pr.doneKm} km no ciclo` : 'Seu ciclo começa agora'}</Display>
-        <T muted size={13}>{pr.doneCount ? `${pr.doneCount} treinos feitos desde ${fmtShort(plan.planStart)}` : 'Marque seus treinos como feitos (ou conecte o Strava) para acompanhar sua evolução aqui.'}</T>
-      </View>
+      <PageHeader title="Evolução" subtitle={pr.doneCount
+        ? `${pr.doneKm} km em ${pr.doneCount} ${pr.doneCount === 1 ? 'treino' : 'treinos'} desde ${fmtShort(plan.planStart)}`
+        : 'Marque seus treinos como feitos (ou conecte o Strava) para acompanhar sua evolução aqui.'} />
 
       <Card>
         <Row style={{ justifyContent: 'space-between' }}>

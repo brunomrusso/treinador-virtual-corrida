@@ -8,7 +8,7 @@ const pickRoutine = (d: AthleteProfile) => ({ daysPerWeek: d.daysPerWeek, availD
 const GUIDE_LABEL = { pace: 'ritmo', hr: 'FC', rpe: 'esforço' } as const;
 const HR_SOURCE = { lab: 'exame', field: 'teste de 30 min', estimate: 'estimativa' } as const;
 import { isoToBR, RoutineFields, routineError } from '../../src/components/RoutineFields';
-import { Btn, Card, Display, Field, FieldRow, Label, Notice, Row, Screen, Stat, T, TextLink } from '../../src/components/ui';
+import { Btn, Card, Display, Field, FieldRow, Label, Notice, Row, Screen, Stat, T, TextLink, PageHeader } from '../../src/components/ui';
 import { confirmAction, notify } from '../../src/lib/notify';
 import { startStravaConnect } from '../../src/lib/strava';
 import { ConnectWithStrava, PoweredByStrava } from '../../src/components/StravaBrand';
@@ -37,6 +37,7 @@ export default function Profile() {
 
   return (
     <Screen>
+      <PageHeader title="Perfil" />
       <Row>
         <View style={{ width: 56, height: 56, borderRadius: 18, backgroundColor: c.accentSoft, borderWidth: 1, borderColor: c.accent, alignItems: 'center', justifyContent: 'center' }}>
           <Display size={24} color={c.accent}>{name.charAt(0).toUpperCase()}</Display>

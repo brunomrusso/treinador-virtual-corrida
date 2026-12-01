@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import { athleteModel, fmtShort, fmtTime, raceDayLabel, recoveryDays, type Race } from '@tvc/engine';
-import { Btn, Card, Display, Row, Screen, T } from '../../src/components/ui';
+import { Btn, Card, Display, Row, Screen, T, PageHeader } from '../../src/components/ui';
 import { usePlan } from '../../src/state/PlanContext';
 import { c, f } from '../../src/theme';
 
@@ -19,10 +19,7 @@ export default function Races() {
 
   return (
     <Screen>
-      <View style={{ gap: 4 }}>
-        <Display size={28}>Minhas provas</Display>
-        <T muted>A prova alvo define o ciclo. Provas B e C entram no meio, e o plano se ajusta ao redor delas.</T>
-      </View>
+      <PageHeader title="Provas" subtitle="A prova alvo define o ciclo. Provas B e C entram no meio, e o plano se ajusta ao redor delas." />
 
       <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/race', params: { id: 'target' } })}>
         <Card highlight style={{ borderRadius: 24, padding: 18 }}>

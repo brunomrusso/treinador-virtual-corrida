@@ -34,6 +34,19 @@ export function T({ children, muted, size = 15, weight = 'regular', color, style
   const family = weight === 'semi' ? f.semi : weight === 'medium' ? f.medium : f.body;
   return <Text numberOfLines={numberOfLines} style={[{ fontFamily: family, fontSize: size, lineHeight: Math.round(size * 1.42), color: color ?? (muted ? c.muted : c.ink) }, style]}>{children}</Text>;
 }
+/** Cabeçalho padrão das abas: título no mesmo tamanho em todas, uma linha de contexto e (opcional) algo à direita. */
+export function PageHeader({ title, subtitle, right }: { title: string; subtitle?: ReactNode; right?: ReactNode }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+      <View style={{ flex: 1, gap: 4 }}>
+        <Display size={28} style={{ lineHeight: 32 }}>{title}</Display>
+        {subtitle ? <T muted size={14}>{subtitle}</T> : null}
+      </View>
+      {right}
+    </View>
+  );
+}
+
 export function Kicker({ children, color = c.accent }: { children: ReactNode; color?: string }) {
   return <Text style={{ fontFamily: f.semi, fontSize: 12, letterSpacing: 0.6, color }}>{children}</Text>;
 }
