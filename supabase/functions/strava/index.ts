@@ -6,6 +6,7 @@
 //   connect { code }                      → { athleteName }
 //   status                                → { connected, athleteName, lastSyncAt }
 //   sync { after? (YYYY-MM-DD) }          → { activities: [...] }   corridas desde `after`
+//   detail { id }                         → { splits, laps }   parciais por km e voltas (busca no Strava 1 vez e guarda)
 //   disconnect                            → { ok }
 //
 // Segredos necessários (Supabase → Edge Functions → Secrets): STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET.
@@ -40,6 +41,18 @@ function activityRow(a: Record<string, any>, userId: string, athleteId: number) 
     avg_hr: a.has_heartrate && a.average_heartrate ? Math.round(a.average_heartrate) : null,
     polyline: a.map?.summary_polyline || a.map?.polyline || null, updated_at: new Date().toISOString(),
   };
+}
+
+/** Parciais por km e voltas do relógio, num formato compacto (só o que o gráfico usa). */
+function splitsOf(a: Record<string, any>) {
+  const hr = (x: any) => (x?.average_heartrate ? Math.round(x.average_heartrate) : null);
+  const splits = Array.isArray(a.splits_metric) ? a.splits_metric.map((x: any) => ({
+    km: Math.round((x.distance ?? 0) / 10) / 100, sec: Math.round(x.moving_time ?? x.elapsed_time ?? 0), elev: Math.round(x.elevation_difference ?? 0), hr: hr(x),
+  })).filter((x: any) => x.km > 0.05 && x.sec > 0) : [];
+  const laps = Array.isArray(a.laps) ? a.laps.map((x: any) => ({
+    km: Math.round((x.distance ?? 0) / 10) / 100, sec: Math.round(x.moving_time ?? x.elapsed_time ?? 0), elev: Math.round(x.total_elevation_gain ?? 0), hr: hr(x),
+  })).filter((x: any) => x.km > 0.02 && x.sec > 0) : [];
+  return { splits, laps };
 }
 
 interface Conn { user_id: string; athlete_id: number; athlete_name: string | null; access_token: string; refresh_token: string; expires_at: number; last_sync_at: string | null }
@@ -133,6 +146,22 @@ Deno.serve(async req => {
         if (rows.length) await admin.from('strava_activities').upsert(rows);
         await admin.from('strava_connections').update({ last_sync_at: new Date().toISOString() }).eq('user_id', user.id);
         return json({ activities });
+      }
+
+      case 'detail': {
+        const id = Number(body.id);
+        if (!id) return json({ error: 'id ausente' }, 400);
+        const { data: row } = await admin.from('strava_activities').select('splits, laps').eq('id', id).eq('user_id', user.id).maybeSingle();
+        if (!row) return json({ error: 'Atividade não encontrada' }, 404);
+        if (row.splits) return json({ splits: row.splits, laps: row.laps ?? [] });
+        const { data: conn } = await admin.from('strava_connections').select('*').eq('user_id', user.id).maybeSingle<Conn>();
+        if (!conn) return json({ splits: [], laps: [] });
+        const res = await fetch(`https://www.strava.com/api/v3/activities/${id}`, { headers: { Authorization: `Bearer ${await freshToken(conn)}` } });
+        if (res.status === 429) return json({ error: 'O Strava pediu uma pausa. Tente daqui a alguns minutos.' }, 429);
+        if (!res.ok) return json({ splits: [], laps: [] });
+        const d = splitsOf(await res.json());
+        await admin.from('strava_activities').update(d).eq('id', id).eq('user_id', user.id);
+        return json(d);
       }
 
       case 'disconnect': {

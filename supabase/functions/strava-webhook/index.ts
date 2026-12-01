@@ -58,7 +58,20 @@ async function handle(ev: Record<string, any>) {
     moving_min: Math.round((a.moving_time ?? 0) / 60), elev_gain: Math.round(a.total_elevation_gain ?? 0),
     avg_hr: a.has_heartrate && a.average_heartrate ? Math.round(a.average_heartrate) : null,
     polyline: a.map?.summary_polyline || a.map?.polyline || null, updated_at: new Date().toISOString(),
+    ...splitsOf(a),
   });
+}
+
+/** Parciais por km e voltas do relógio (mesmo formato da função "strava"). */
+function splitsOf(a: Record<string, any>) {
+  const hr = (x: any) => (x?.average_heartrate ? Math.round(x.average_heartrate) : null);
+  const splits = Array.isArray(a.splits_metric) ? a.splits_metric.map((x: any) => ({
+    km: Math.round((x.distance ?? 0) / 10) / 100, sec: Math.round(x.moving_time ?? x.elapsed_time ?? 0), elev: Math.round(x.elevation_difference ?? 0), hr: hr(x),
+  })).filter((x: any) => x.km > 0.05 && x.sec > 0) : [];
+  const laps = Array.isArray(a.laps) ? a.laps.map((x: any) => ({
+    km: Math.round((x.distance ?? 0) / 10) / 100, sec: Math.round(x.moving_time ?? x.elapsed_time ?? 0), elev: Math.round(x.total_elevation_gain ?? 0), hr: hr(x),
+  })).filter((x: any) => x.km > 0.02 && x.sec > 0) : [];
+  return { splits, laps };
 }
 
 Deno.serve(async req => {

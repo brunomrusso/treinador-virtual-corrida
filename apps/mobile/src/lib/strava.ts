@@ -1,4 +1,4 @@
-import type { Activity } from '@tvc/engine';
+import type { Activity, Split } from '@tvc/engine';
 import { Platform } from 'react-native';
 import { supabase } from './supabase';
 
@@ -18,6 +18,16 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
 export const stravaStatus = () => call<StravaStatus>({ action: 'status' });
 export const stravaSync = (after?: string) => call<{ activities: Activity[] }>({ action: 'sync', after }).then(r => r.activities);
 export const stravaConnect = (code: string, scope?: string) => call<{ athleteName: string | null }>({ action: 'connect', code, scope });
+/** Parciais por km e voltas de uma corrida (a função busca no Strava só na 1ª vez e guarda no banco). */
+const detailCache = new Map<number, Promise<{ splits: Split[]; laps: Split[] }>>();
+export function stravaDetail(id: number) {
+  if (!detailCache.has(id)) {
+    const p = call<{ splits: Split[]; laps: Split[] }>({ action: 'detail', id }).then(r => ({ splits: r.splits ?? [], laps: r.laps ?? [] }));
+    p.catch(() => detailCache.delete(id)); // erro não fica em cache: tenta de novo na próxima vez
+    detailCache.set(id, p);
+  }
+  return detailCache.get(id)!;
+}
 export const stravaDisconnect = () => call<{ ok: boolean }>({ action: 'disconnect' });
 
 const STATE_KEY = 'tvc_strava_state';

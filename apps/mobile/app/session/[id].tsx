@@ -9,6 +9,7 @@ import { ElevationProfile, IntensityChart } from '../../src/components/Charts';
 import { statusOf } from '../../src/components/SessionRow';
 import { TerrainPicker } from '../../src/components/TerrainPicker';
 import { RouteMap } from '../../src/components/RouteMap';
+import { SplitsChart } from '../../src/components/SplitsChart';
 import { PoweredByStrava } from '../../src/components/StravaBrand';
 import { Icon } from '../../src/components/Icon';
 import { Btn, Card, Choice, Display, Field, FieldRow, IconBtn, Label, Notice, Row, Screen, Stat, StatGrid, T, Tag } from '../../src/components/ui';
@@ -226,6 +227,7 @@ function DoneSummary({ s, profile }: { s: Session; profile: AthleteProfile }) {
       {s.note ? <T size={13}>“{s.note}”</T> : null}
       {hrCheck(profile, s) ? <Notice tone="warn">{hrCheck(profile, s)!}</Notice> : null}
       {s.activityIds?.length ? <RouteMap activityIds={s.activityIds} style={s.terrain === 'trail' ? 'outdoors' : 'dark'} /> : null}
+      {s.activityIds?.length ? <SplitsChart activityIds={s.activityIds} preferLaps={s.type === 'quality'} /> : null}
       {s.activityIds?.length ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <Text accessibilityRole="link" onPress={() => Linking.openURL(stravaActivityUrl(s.activityIds![0]))} style={{ color: '#FC5200', fontFamily: f.semi, fontSize: 14, textDecorationLine: 'underline' }}>View on Strava</Text>

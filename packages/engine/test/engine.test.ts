@@ -532,3 +532,18 @@ test('mapa: codifica/decodifica trajeto, simplifica e monta URL do Mapbox dentro
   assert.equal(staticMapUrl({ routes: [], token: 'pk.x', style: 'dark', width: 300, height: 200 }), null);
   assert.equal(staticMapUrl({ routes: [long], token: '', style: 'dark', width: 300, height: 200 }), null);
 });
+
+import { lapsAreUseful, splitPace, splitSummary } from '../src/index.ts';
+
+test('parciais: ritmo, mais rápida/lenta e voltas úteis', () => {
+  const km = (sec: number, hr: number | null = 150) => ({ km: 1, sec, elev: 0, hr });
+  const splits = [km(330), km(300), km(310, 160), { km: 0.2, sec: 50, elev: 0, hr: 170 }];
+  assert.equal(splitPace(km(300)), 5);
+  const sm = splitSummary(splits)!;
+  assert.equal(sm.fastest, 1); assert.equal(sm.slowest, 0, 'pedaço final curto não conta como mais rápido/lento');
+  assert.ok(sm.avgHr! > 150 && sm.avgHr! < 160);
+  assert.equal(splitSummary([]), null);
+  assert.equal(lapsAreUseful([km(300), km(305), { km: 0.4, sec: 120, elev: 0, hr: null }]), false, 'auto-lap de 1 km');
+  assert.equal(lapsAreUseful([{ km: 2, sec: 700, elev: 0, hr: null }, { km: 0.8, sec: 180, elev: 0, hr: null }, { km: 0.2, sec: 90, elev: 0, hr: null }]), true);
+  assert.equal(lapsAreUseful([km(300)]), false);
+});
