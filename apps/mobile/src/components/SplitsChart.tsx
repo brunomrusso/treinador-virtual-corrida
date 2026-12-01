@@ -13,13 +13,13 @@ const fmtKm = (km: number) => (km >= 0.995 ? km.toFixed(km % 1 < 0.05 ? 0 : 1) :
  */
 export function SplitsChart({ activityIds, preferLaps }: { activityIds: number[]; preferLaps?: boolean }) {
   const [data, setData] = useState<{ splits: Split[]; laps: Split[] } | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   const [view, setView] = useState<'km' | 'laps'>('km');
   const key = activityIds.join(',');
 
   useEffect(() => {
     let alive = true;
-    setData(null); setFailed(false);
+    setData(null); setFailed(null);
     Promise.all(activityIds.map(stravaDetail))
       .then(rs => {
         if (!alive) return;
@@ -27,17 +27,22 @@ export function SplitsChart({ activityIds, preferLaps }: { activityIds: number[]
         setData(d);
         if (preferLaps && lapsAreUseful(d.laps)) setView('laps');
       })
-      .catch(() => alive && setFailed(true));
+      .catch((e: any) => alive && setFailed(e?.message || 'erro desconhecido'));
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
-  if (failed) return null;
+  if (failed) return (
+    <Text style={{ fontFamily: f.body, fontSize: 12, color: c.muted }}>
+      Parciais indisponíveis: {/desconhecida|unknown/i.test(failed) ? 'a função "strava" no Supabase ainda é a versão antiga (publique de novo).' : failed}
+    </Text>
+  );
   if (!data) return <View style={{ paddingVertical: 8 }}><ActivityIndicator color={c.accent} /></View>;
   const hasLaps = lapsAreUseful(data.laps);
   const list = view === 'laps' && hasLaps ? data.laps : data.splits;
   const sm = splitSummary(list);
-  if (!sm || list.length < 2) return null;
+  if (!sm || list.length < 2) return data.splits.length || data.laps.length ? null
+    : <Text style={{ fontFamily: f.body, fontSize: 12, color: c.muted }}>Sem parciais para esta corrida (atividade sem GPS ou sem distância por km).</Text>;
 
   const showHr = list.some(s => s.hr), showElev = list.some(s => Math.abs(s.elev) >= 3);
   // barra: velocidade relativa entre a parcial mais lenta e a mais rápida (35%–100%), ignorando pedaços muito curtos
