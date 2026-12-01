@@ -8,6 +8,7 @@ import { ElevationProfile, IntensityChart } from '../../src/components/Charts';
 import { Icon } from '../../src/components/Icon';
 import { SessionRow, statusOf, WeekStrip } from '../../src/components/SessionRow';
 import { TerrainPicker } from '../../src/components/TerrainPicker';
+import { InstallAppBanner } from '../../src/components/InstallApp';
 import { Btn, Card, Display, Kicker, Notice, Progress, Row, Screen, Stat, T } from '../../src/components/ui';
 import { usePlan } from '../../src/state/PlanContext';
 import { c, f, typeLabel } from '../../src/theme';
@@ -48,6 +49,8 @@ export default function Today() {
       {next ? <TodayCard s={next} isToday={next.date === today} today={today} weekLabel={cw ? `Semana ${cw.i + 1} de ${total} · ${PHASES[cw.phase]}` : ''}
         onDone={() => setStatus(next.id, 'done')} onTerrain={t => setTerrain(next.id, t)} plan={plan} />
         : <Card><Display size={22}>Sem treinos pendentes</Display><T muted>Aproveite o descanso.</T></Card>}
+
+      <InstallAppBanner />
 
       {cw ? (
         <View style={{ gap: 10 }}>

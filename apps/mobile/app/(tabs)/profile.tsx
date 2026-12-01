@@ -8,6 +8,7 @@ const pickRoutine = (d: AthleteProfile) => ({ daysPerWeek: d.daysPerWeek, availD
 const GUIDE_LABEL = { pace: 'ritmo', hr: 'FC', rpe: 'esforço' } as const;
 const HR_SOURCE = { lab: 'exame', field: 'teste de 30 min', estimate: 'estimativa' } as const;
 import { isoToBR, RoutineFields, routineError } from '../../src/components/RoutineFields';
+import { InstallAppCard } from '../../src/components/InstallApp';
 import { Btn, Card, Display, Field, FieldRow, Label, Notice, Row, Screen, Stat, T, TextLink, PageHeader } from '../../src/components/ui';
 import { confirmAction, notify } from '../../src/lib/notify';
 import { startStravaConnect } from '../../src/lib/strava';
@@ -47,6 +48,8 @@ export default function Profile() {
           <T muted size={13}>{session?.user.email}</T>
         </View>
       </Row>
+
+      <InstallAppCard />
 
       <Card>
         <Row style={{ justifyContent: 'space-between' }}>

@@ -9,6 +9,9 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '../src/state/AuthContext';
 import { PlanProvider, usePlan } from '../src/state/PlanContext';
 import { c } from '../src/theme';
+import { registerServiceWorker } from '../src/lib/pwa';
+
+registerServiceWorker();
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, SpaceGrotesk_600SemiBold, SpaceGrotesk_700Bold });

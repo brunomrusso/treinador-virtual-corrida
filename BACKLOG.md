@@ -32,7 +32,9 @@ Prioridade de cima para baixo. Atualizado em 30/11/2026.
 
 ## P3 — Funcionalidades que vendem e retêm
 - [ ] Mostrar resumo do plano antes de pedir cadastro (conversão) + período grátis e assinatura (paywall)
-- [ ] App instalável (EAS Build: APK Android; TestFlight/iOS exige conta Apple) + notificações push
+- [x] App instalável pela web (PWA: Android e iPhone, sem loja), com cache para abrir sem internet
+- [ ] Notificações push (Web Push; no iPhone só com o app instalado na tela inicial)
+- [ ] Lojas: EAS Build (APK Android; TestFlight/iOS exige conta Apple)
 - [ ] Conectar Strava também no app nativo (hoje só pelo site)
 - [x] Aba Evolução: volume feito × planejado, sequência de semanas cumpridas, evolução do limiar nos testes
 - [ ] Força e mobilidade: 2 sessões curtas/semana (prevenção de lesão; descida e tornozelo no trail)
