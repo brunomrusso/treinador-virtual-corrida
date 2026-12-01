@@ -29,10 +29,7 @@ export default function Today() {
   return (
     <Screen>
       <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-        <View style={{ flex: 1, gap: 6 }}>
-          <Image source={require('../../assets/brand/logo-horizontal.png')} accessibilityLabel="Runquivo" style={{ width: 160, height: 18 }} resizeMode="contain" />
-          <T muted size={13}>{longDate(today)}</T>
-        </View>
+        <Image source={require('../../assets/brand/logo-horizontal.png')} accessibilityLabel="Runquivo" style={{ width: 178, height: 20 }} resizeMode="contain" />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 7, paddingHorizontal: 11, borderRadius: 99, backgroundColor: c.raised, borderWidth: 1, borderColor: c.line }}>
           <Icon name="flag" size={14} color={c.accent} strokeWidth={2.2} />
           <T size={13}><Text style={{ fontFamily: f.display }}>{Math.max(0, daysLeft)}</Text> dias</T>
