@@ -12,10 +12,10 @@ const fmtKm = (km: number) => (km >= 0.995 ? `${km.toFixed(Math.abs(km - Math.ro
  * Como foi cada km (e cada volta marcada no relógio): barra maior = mais rápido.
  * Verde-limão = mais rápido que a média, azul = na média, cinza = mais lento. Dados do Strava.
  */
-export function SplitsChart({ activityIds, preferLaps, target, hilly }: {
+export function SplitsChart({ activityIds, preferLaps, target }: {
   activityIds: number[]; preferLaps?: boolean;
-  /** faixa de ritmo da parte forte do treino (treinos de qualidade) e se é em subida/trilha */
-  target?: { fast: number; slow: number } | null; hilly?: boolean;
+  /** faixa de ritmo da parte forte do treino, só quando o treino é guiado por ritmo (sem ela, nada de veredito) */
+  target?: { fast: number; slow: number } | null;
 }) {
   const [data, setData] = useState<ActivityDetail | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -55,7 +55,8 @@ export function SplitsChart({ activityIds, preferLaps, target, hilly }: {
   if (!sm || list.length < 2) return data.splits.length || data.laps.length ? elevation
     : <Card><Text style={{ fontFamily: f.body, fontSize: 12, color: c.muted }}>Sem parciais para esta corrida (atividade sem GPS ou sem distância por km).</Text></Card>;
   // Nas voltas de um treino de qualidade: quais são os tiros e se ficaram no alvo
-  const lt = isLaps && preferLaps ? lapTargets(list, target ?? null, !!hilly) : null;
+  const lt = isLaps && preferLaps ? lapTargets(list, target ?? null) : null;
+  const judged = lt?.mode === 'pace';
 
   const showHr = list.some(s => s.hr), showElev = list.some(s => Math.abs(s.elev) >= 3);
   // barra: velocidade relativa entre a parcial mais lenta e a mais rápida (35%–100%), ignorando pedaços muito curtos
@@ -69,7 +70,8 @@ export function SplitsChart({ activityIds, preferLaps, target, hilly }: {
     ok: { color: c.accent, text: '✓' }, fast: { color: c.mid, text: 'rápido' }, slow: { color: c.hard, text: 'lento' },
   };
   const tone = (s: Split, i: number) => {
-    if (lt) return lt.status[i] ? STATUS[lt.status[i]!].color : '#4A525E';
+    if (lt && judged) return lt.status[i] ? STATUS[lt.status[i]!].color : '#4A525E';
+    if (lt) return lt.work[i] ? c.accent : '#4A525E';
     const d = (splitPace(s) - sm.avgPace) / sm.avgPace;
     return d < -0.02 ? c.accent : d > 0.03 ? '#4A525E' : c.easy;
   };
@@ -86,24 +88,28 @@ export function SplitsChart({ activityIds, preferLaps, target, hilly }: {
       {hasLaps ? <Segmented options={[['km', 'Por km'], ['laps', `Voltas (${data.laps.length})`]]} value={view} onChange={setView} /> : null}
       {lt ? (
         <View style={{ gap: 2 }}>
-          <Text style={{ fontFamily: f.semi, fontSize: 14, color: lt.okCount === lt.workCount ? c.accent : c.ink }}>
-            {lt.okCount} de {lt.workCount} tiros {lt.mode === 'pace' ? 'no ritmo-alvo' : 'constantes'}
-          </Text>
-          <Text style={{ fontFamily: f.body, fontSize: 12, color: c.muted }}>
-            {lt.mode === 'pace'
-              ? `Alvo dos tiros: ${fmtPace(target!.fast)}–${fmtPace(target!.slow)}/km (com 3% de folga).`
-              : `Em subida o ritmo depende da inclinação: cada tiro é comparado com a média dos seus tiros (${fmtPace((lt.fast + lt.slow) / 2)}/km, ±5%).`}
-          </Text>
+          {judged ? <>
+            <Text style={{ fontFamily: f.semi, fontSize: 14, color: lt.okCount === lt.workCount ? c.accent : c.ink }}>
+              {lt.okCount} de {lt.workCount} tiros no ritmo-alvo
+            </Text>
+            <Text style={{ fontFamily: f.body, fontSize: 12, color: c.muted }}>Alvo dos tiros: {fmtPace(target!.fast)}–{fmtPace(target!.slow)}/km (com 3% de folga).</Text>
+          </> : <>
+            <Text style={{ fontFamily: f.semi, fontSize: 14, color: c.ink }}>
+              {lt.workCount} tiros · {fmtPace(lt.workFast)}–{fmtPace(lt.workSlow)}/km · média {fmtPace(lt.workAvg)}/km
+            </Text>
+            <Text style={{ fontFamily: f.body, fontSize: 12, color: c.muted }}>
+              Treino guiado por esforço, sem ritmo-alvo. {lt.spreadPct <= 6 ? `Tiros bem parecidos entre si (variação de ${lt.spreadPct}%).` : `Variação de ${lt.spreadPct}% entre o tiro mais rápido e o mais lento.`}
+            </Text>
+          </>}
         </View>
       ) : null}
-
       <View style={{ flexDirection: 'row', gap: 8, paddingBottom: 2 }}>
         <Text style={[head, { width: labelW }]}>{isLaps ? 'Volta' : 'Km'}</Text>
         <Text style={[head, { width: 40 }]}>Ritmo</Text>
         <View style={{ flex: 1 }} />
         {showHr ? <Text style={[head, { width: 32, textAlign: 'right' }]}>FC</Text> : null}
         {showElev ? <Text style={[head, { width: 40, textAlign: 'right' }]}>Desn.</Text> : null}
-        {lt ? <Text style={[head, { width: 42, textAlign: 'right' }]}>Alvo</Text> : null}
+        {judged ? <Text style={[head, { width: 42, textAlign: 'right' }]}>Alvo</Text> : null}
       </View>
 
       {list.map((s, i) => {
@@ -119,16 +125,19 @@ export function SplitsChart({ activityIds, preferLaps, target, hilly }: {
             </View>
             {showHr ? <Text style={{ width: 32, textAlign: 'right', fontFamily: f.body, fontSize: 12, color: c.muted }}>{s.hr ?? '—'}</Text> : null}
             {showElev ? <Text style={{ width: 40, textAlign: 'right', fontFamily: f.body, fontSize: 12, color: s.elev > 0 ? c.ink : c.muted }}>{s.elev > 0 ? `+${s.elev}` : s.elev}</Text> : null}
-            {lt ? <Text style={{ width: 42, textAlign: 'right', fontFamily: f.semi, fontSize: 12, color: lt.status[i] ? STATUS[lt.status[i]!].color : c.faint }}>{lt.status[i] ? STATUS[lt.status[i]!].text : '—'}</Text> : null}
+            {judged && lt ? <Text style={{ width: 42, textAlign: 'right', fontFamily: f.semi, fontSize: 12, color: lt.status[i] ? STATUS[lt.status[i]!].color : c.faint }}>{lt.status[i] ? STATUS[lt.status[i]!].text : '—'}</Text> : null}
           </View>
         );
       })}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingTop: 2 }}>
-        {lt ? <>
-          <Swatch color={c.accent} label={lt.mode === 'pace' ? 'No alvo' : 'Constante'} />
+        {judged ? <>
+          <Swatch color={c.accent} label="No alvo" />
           <Swatch color={c.mid} label="Rápido demais" />
           <Swatch color={c.hard} label="Lento demais" />
           <Swatch color="#4A525E" label="Recuperação / aquecimento" />
+        </> : lt ? <>
+          <Swatch color={c.accent} label="Tiro" />
+          <Swatch color="#4A525E" label="Recuperação, aquecimento ou parada" />
         </> : <>
           <Swatch color={c.accent} label="Mais rápido que a média" />
           <Swatch color={c.easy} label="Na média" />

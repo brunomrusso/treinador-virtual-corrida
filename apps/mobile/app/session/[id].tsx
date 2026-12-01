@@ -214,7 +214,10 @@ function DoneSummary({ s, profile }: { s: Session; profile: AthleteProfile }) {
   const delta = kmDelta(s);
   const deltaText = delta == null || Math.abs(delta) < 0.3 ? 'como planejado' : delta > 0 ? `${delta} km a mais` : `${Math.abs(delta)} km a menos`;
   const strava = !!s.activityIds?.length;
+  // Veredito por ritmo só quando o treino é guiado por ritmo e no plano; em subida/trilha ou por esforço, só os números
   const hilly = s.terrain === 'trail' || /subida|ladeira|descida|power hiking|morro/i.test(s.title);
+  const byPace = (profile.zones?.guide ?? (profile.mode === 'trail' ? 'rpe' : 'pace')) === 'pace';
+  const target = s.type === 'quality' && byPace && !hilly ? hardPaceRange(profile, s) : null;
   return (
     <>
       <Card highlight>
@@ -240,7 +243,7 @@ function DoneSummary({ s, profile }: { s: Session; profile: AthleteProfile }) {
         </Card>
       ) : null}
       {strava ? <SplitsChart activityIds={s.activityIds!} preferLaps={s.type === 'quality'}
-        target={s.type === 'quality' ? hardPaceRange(profile, s) : null} hilly={hilly} /> : null}
+        target={target} /> : null}
       {strava ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 4 }}>
           <Text accessibilityRole="link" onPress={() => Linking.openURL(stravaActivityUrl(s.activityIds![0]))} style={{ color: '#FC5200', fontFamily: f.semi, fontSize: 14, textDecorationLine: 'underline' }}>View on Strava</Text>

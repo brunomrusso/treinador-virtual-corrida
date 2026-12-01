@@ -568,17 +568,32 @@ test('voltas: separa tiros das recuperações e compara com o alvo', () => {
   const lap = (km: number, sec: number) => ({ km, sec, elev: 0, hr: null });
   // aquecimento 1 km 6:15, 4 tiros de 400 m (~4:30/km), recuperações 200 m lentas
   const laps = [lap(1, 375), lap(0.4, 108), lap(0.2, 90), lap(0.4, 106), lap(0.2, 92), lap(0.4, 120), lap(0.2, 88), lap(0.4, 100), lap(1, 380)];
-  const t = lapTargets(laps, { fast: 4.4, slow: 4.6 }, false)!;
+  const t = lapTargets(laps, { fast: 4.4, slow: 4.6 })!;
   assert.equal(t.workCount, 4);
   assert.deepEqual(t.work, [false, true, false, true, false, true, false, true, false]);
   assert.equal(t.status[5], 'slow');  // 5:00/km
   assert.equal(t.status[7], 'fast');  // 4:10/km
   assert.equal(t.okCount, 2);
-  const h = lapTargets(laps, null, true)!;
-  assert.equal(h.mode, 'consistency');
-  assert.equal(lapTargets([lap(1, 300), lap(1, 302), lap(1, 305)], { fast: 4.9, slow: 5.1 }, false), null, 'sem tiros');
+  // sem ritmo-alvo (treino por esforço): separa os tiros, mas não dá veredito
+  const e = lapTargets(laps, null)!;
+  assert.equal(e.mode, 'effort');
+  assert.equal(e.workCount, 4);
+  assert.ok(e.status.every(x => x === null));
+  assert.equal(lapTargets([lap(1, 300), lap(1, 302), lap(1, 305)], { fast: 4.9, slow: 5.1 }), null, 'sem tiros');
   const st = createPlan(half, TODAY);
   const q = all(st).find(s => s.type === 'quality' && !s.test)!;
   const r = hardPaceRange(st.profile, q)!;
   assert.ok(r.fast > 2.5 && r.slow < 8 && r.fast <= r.slow);
+});
+
+test('voltas: parada longa no meio não transforma recuperações em tiros (subidas em ladeira)', () => {
+  const lap = (km: number, mmss: string) => { const [m, s] = mmss.split(':').map(Number); return { km, sec: Math.round((m * 60 + s) * km), elev: 0, hr: null }; };
+  const laps = [lap(1, '6:15'), lap(0.35, '7:11'), lap(0.16, '4:41'), lap(0.17, '7:04'), lap(0.17, '4:25'), lap(0.19, '6:24'),
+    lap(0.16, '4:41'), lap(0.18, '6:46'), lap(0.16, '4:41'), lap(0.18, '6:29'), lap(0.16, '4:41'), lap(0.18, '6:40'),
+    lap(0.16, '4:41'), lap(0.17, '6:58'), lap(0.16, '4:41'), lap(0.18, '11:18'), lap(0.17, '4:25'), lap(0.18, '7:08'),
+    lap(0.16, '4:41'), lap(0.18, '7:02'), lap(0.16, '4:41'), lap(1.2, '6:20')];
+  const t = lapTargets(laps, null)!;
+  assert.equal(t.workCount, 10);
+  assert.equal(t.work[0], false); assert.equal(t.work[15], false); assert.equal(t.work[4], true);
+  assert.ok(t.spreadPct >= 5 && t.spreadPct <= 7);
 });

@@ -52,46 +52,45 @@ export function profileStats(p: ProfilePoint[]) {
 
 export type LapStatus = 'ok' | 'fast' | 'slow';
 export interface LapTargets {
-  /** pace: compara com a faixa de ritmo do treino; consistency: em subida/trilha, compara com a média dos próprios tiros */
-  mode: 'pace' | 'consistency';
+  /** pace: o treino tinha ritmo-alvo e cada tiro é avaliado; effort: treino por esforço, só os fatos (sem veredito) */
+  mode: 'pace' | 'effort';
+  /** faixa do alvo (modo pace) */
   fast: number; slow: number;
-  /** quais voltas são tiros (o resto é aquecimento, recuperação, desaquecimento) */
+  /** quais voltas são tiros (o resto é aquecimento, recuperação, desaquecimento, paradas) */
   work: boolean[];
   status: (LapStatus | null)[];
   okCount: number; workCount: number;
+  /** ritmo dos tiros: mais rápido, mais lento, médio (ponderado pela distância) e variação entre eles (%) */
+  workFast: number; workSlow: number; workAvg: number; spreadPct: number;
 }
 
 /**
- * Separa os tiros das recuperações pelo maior "salto" de ritmo entre as voltas e avalia cada tiro:
- * no plano, contra a faixa de ritmo do treino (com 3% de folga); em subida/trilha, contra a média dos tiros (±5%),
- * porque a inclinação muda o ritmo. Sem pelo menos 2 tiros, não avalia.
+ * Separa os tiros das demais voltas: ordena pelo ritmo e corta no PRIMEIRO salto grande (≥ 15%) a partir do mais
+ * rápido — assim uma parada longa no meio do treino não puxa recuperações para o grupo dos tiros.
+ * Só dá veredito (✓/rápido/lento) quando o treino tinha ritmo-alvo (`target`); sem alvo, devolve só os números.
  */
-export function lapTargets(laps: Split[], target: { fast: number; slow: number } | null, hilly: boolean): LapTargets | null {
+export function lapTargets(laps: Split[], target: { fast: number; slow: number } | null): LapTargets | null {
   const idx = laps.map((l, i) => ({ i, p: splitPace(l) })).filter(x => laps[x.i].km >= 0.05 && isFinite(x.p));
   if (idx.length < 3) return null;
   const sorted = [...idx].sort((a, b) => a.p - b.p);
-  let gap = 0, cut = -1;
+  let cut = -1;
   for (let k = 0; k < sorted.length - 1; k++) {
-    const g = sorted[k + 1].p / sorted[k].p;
-    if (g > gap) { gap = g; cut = k; }
+    if (sorted[k + 1].p / sorted[k].p >= 1.15) { cut = k; break; }
   }
-  if (gap < 1.12 || cut < 1) return null; // ritmos parecidos: não é um treino de tiros
+  if (cut < 1 || cut >= sorted.length - 1) return null; // sem 2+ tiros e 1+ volta lenta: não é treino de tiros
   const workSet = new Set(sorted.slice(0, cut + 1).map(x => x.i));
   const work = laps.map((_, i) => workSet.has(i));
-  const workPaces = sorted.slice(0, cut + 1).map(x => x.p);
-
-  let mode: LapTargets['mode'] = 'pace', fast: number, slow: number;
-  if (!hilly && target) { fast = target.fast * 0.97; slow = target.slow * 1.03; }
-  else {
-    mode = 'consistency';
-    const ps = [...workPaces].sort((a, b) => a - b);
-    const med = ps[Math.floor(ps.length / 2)];
-    fast = med * 0.95; slow = med * 1.05;
-  }
-  const status = laps.map((l, i) => {
+  const wl = laps.filter((_, i) => work[i]);
+  const wp = wl.map(splitPace);
+  const workAvg = wl.reduce((a, l) => a + l.sec, 0) / 60 / wl.reduce((a, l) => a + l.km, 0);
+  const workFast = Math.min(...wp), workSlow = Math.max(...wp);
+  const base = { work, okCount: 0, workCount: workSet.size, workFast, workSlow, workAvg, spreadPct: Math.round(((workSlow - workFast) / workAvg) * 100) };
+  if (!target) return { ...base, mode: 'effort', fast: 0, slow: 0, status: laps.map(() => null) };
+  const fast = target.fast * 0.97, slow = target.slow * 1.03;
+  const status = laps.map((l, i): LapStatus | null => {
     if (!work[i]) return null;
     const p = splitPace(l);
     return p < fast ? 'fast' : p > slow ? 'slow' : 'ok';
   });
-  return { mode, fast, slow, work, status, okCount: status.filter(x => x === 'ok').length, workCount: workSet.size };
+  return { ...base, mode: 'pace', fast, slow, status, okCount: status.filter(x => x === 'ok').length };
 }
