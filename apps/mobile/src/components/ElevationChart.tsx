@@ -8,6 +8,9 @@ const fmt = (n: number) => n.toLocaleString('pt-BR');
 const fmtKm = (km: number) => (km % 1 === 0 ? String(km) : km.toFixed(1).replace('.', ','));
 
 /** Perfil de altimetria da corrida (dados do Strava): área preenchida, altitude mín/máx e subida/descida. */
+/** Vale a pena mostrar? (há altimetria e não é plano demais) */
+export function hasElevation(profile: ProfilePoint[]) { const st = profileStats(profile); return !!st && st.max - st.min >= 4; }
+
 export function ElevationChart({ profile, height = 110 }: { profile: ProfilePoint[]; height?: number }) {
   const [w, setW] = useState(0);
   const st = profileStats(profile);

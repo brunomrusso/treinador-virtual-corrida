@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
-import { fmtPace, lapsAreUseful, splitPace, splitSummary, type Split } from '@tvc/engine';
+import { fmtPace, lapsAreUseful, lapTargets, splitPace, splitSummary, type LapStatus, type Split } from '@tvc/engine';
 import { stravaDetail, type ActivityDetail } from '../lib/strava';
-import { ElevationChart } from './ElevationChart';
+import { ElevationChart, hasElevation } from './ElevationChart';
 import { c, f } from '../theme';
-import { Segmented } from './ui';
+import { Card, Segmented } from './ui';
 
 const fmtKm = (km: number) => (km >= 0.995 ? `${km.toFixed(Math.abs(km - Math.round(km)) < 0.05 ? 0 : 1)} km` : `${Math.round(km * 1000)} m`).replace('.', ',');
 
@@ -12,7 +12,11 @@ const fmtKm = (km: number) => (km >= 0.995 ? `${km.toFixed(Math.abs(km - Math.ro
  * Como foi cada km (e cada volta marcada no relógio): barra maior = mais rápido.
  * Verde-limão = mais rápido que a média, azul = na média, cinza = mais lento. Dados do Strava.
  */
-export function SplitsChart({ activityIds, preferLaps }: { activityIds: number[]; preferLaps?: boolean }) {
+export function SplitsChart({ activityIds, preferLaps, target, hilly }: {
+  activityIds: number[]; preferLaps?: boolean;
+  /** faixa de ritmo da parte forte do treino (treinos de qualidade) e se é em subida/trilha */
+  target?: { fast: number; slow: number } | null; hilly?: boolean;
+}) {
   const [data, setData] = useState<ActivityDetail | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [view, setView] = useState<'km' | 'laps'>('km');
@@ -37,19 +41,21 @@ export function SplitsChart({ activityIds, preferLaps }: { activityIds: number[]
   }, [key]);
 
   if (failed) return (
-    <Text style={{ fontFamily: f.body, fontSize: 12, color: c.muted }}>
+    <Card><Text style={{ fontFamily: f.body, fontSize: 12, color: c.muted }}>
       Parciais indisponíveis: {/desconhecida|unknown/i.test(failed) ? 'a função "strava" no Supabase ainda é a versão antiga (publique de novo).' : failed}
-    </Text>
+    </Text></Card>
   );
-  if (!data) return <View style={{ paddingVertical: 8 }}><ActivityIndicator color={c.accent} /></View>;
+  if (!data) return <Card><View style={{ paddingVertical: 8 }}><ActivityIndicator color={c.accent} /></View></Card>;
   const hasLaps = lapsAreUseful(data.laps);
   const isLaps = view === 'laps' && hasLaps;
   const list = isLaps ? data.laps : data.splits;
   const minKm = isLaps ? 0.1 : 0.3; // nas voltas, tiros curtos contam como "mais rápido"
   const sm = splitSummary(list, minKm);
-  const elevation = <ElevationChart profile={data.profile} />;
+  const elevation = hasElevation(data.profile) ? <Card><ElevationChart profile={data.profile} /></Card> : null;
   if (!sm || list.length < 2) return data.splits.length || data.laps.length ? elevation
-    : <Text style={{ fontFamily: f.body, fontSize: 12, color: c.muted }}>Sem parciais para esta corrida (atividade sem GPS ou sem distância por km).</Text>;
+    : <Card><Text style={{ fontFamily: f.body, fontSize: 12, color: c.muted }}>Sem parciais para esta corrida (atividade sem GPS ou sem distância por km).</Text></Card>;
+  // Nas voltas de um treino de qualidade: quais são os tiros e se ficaram no alvo
+  const lt = isLaps && preferLaps ? lapTargets(list, target ?? null, !!hilly) : null;
 
   const showHr = list.some(s => s.hr), showElev = list.some(s => Math.abs(s.elev) >= 3);
   // barra: velocidade relativa entre a parcial mais lenta e a mais rápida (35%–100%), ignorando pedaços muito curtos
@@ -59,21 +65,37 @@ export function SplitsChart({ activityIds, preferLaps }: { activityIds: number[]
     const v = Math.min(vMax, Math.max(vMin, 1 / splitPace(s)));
     return 35 + (vMax > vMin ? ((v - vMin) / (vMax - vMin)) * 65 : 65);
   };
-  const tone = (s: Split) => {
+  const STATUS: Record<LapStatus, { color: string; text: string }> = {
+    ok: { color: c.accent, text: '✓' }, fast: { color: c.mid, text: 'rápido' }, slow: { color: c.hard, text: 'lento' },
+  };
+  const tone = (s: Split, i: number) => {
+    if (lt) return lt.status[i] ? STATUS[lt.status[i]!].color : '#4A525E';
     const d = (splitPace(s) - sm.avgPace) / sm.avgPace;
     return d < -0.02 ? c.accent : d > 0.03 ? '#4A525E' : c.easy;
   };
   const labelW = isLaps ? 78 : 44;
 
   return (
-    <View style={{ gap: 18 }}>
+    <>
     {elevation}
-    <View style={{ gap: 10 }}>
+    <Card>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <Text style={{ fontFamily: f.semi, fontSize: 15, color: c.ink }}>{isLaps ? 'Voltas' : 'Parciais por km'}</Text>
         <Text style={{ fontFamily: f.body, fontSize: 12, color: c.muted }}>média {fmtPace(sm.avgPace)}/km{sm.avgHr ? ` · ${sm.avgHr} bpm` : ''}</Text>
       </View>
       {hasLaps ? <Segmented options={[['km', 'Por km'], ['laps', `Voltas (${data.laps.length})`]]} value={view} onChange={setView} /> : null}
+      {lt ? (
+        <View style={{ gap: 2 }}>
+          <Text style={{ fontFamily: f.semi, fontSize: 14, color: lt.okCount === lt.workCount ? c.accent : c.ink }}>
+            {lt.okCount} de {lt.workCount} tiros {lt.mode === 'pace' ? 'no ritmo-alvo' : 'constantes'}
+          </Text>
+          <Text style={{ fontFamily: f.body, fontSize: 12, color: c.muted }}>
+            {lt.mode === 'pace'
+              ? `Alvo dos tiros: ${fmtPace(target!.fast)}–${fmtPace(target!.slow)}/km (com 3% de folga).`
+              : `Em subida o ritmo depende da inclinação: cada tiro é comparado com a média dos seus tiros (${fmtPace((lt.fast + lt.slow) / 2)}/km, ±5%).`}
+          </Text>
+        </View>
+      ) : null}
 
       <View style={{ flexDirection: 'row', gap: 8, paddingBottom: 2 }}>
         <Text style={[head, { width: labelW }]}>{isLaps ? 'Volta' : 'Km'}</Text>
@@ -81,10 +103,11 @@ export function SplitsChart({ activityIds, preferLaps }: { activityIds: number[]
         <View style={{ flex: 1 }} />
         {showHr ? <Text style={[head, { width: 32, textAlign: 'right' }]}>FC</Text> : null}
         {showElev ? <Text style={[head, { width: 40, textAlign: 'right' }]}>Desn.</Text> : null}
+        {lt ? <Text style={[head, { width: 42, textAlign: 'right' }]}>Alvo</Text> : null}
       </View>
 
       {list.map((s, i) => {
-        const best = i === sm.fastest;
+        const best = !lt && i === sm.fastest;
         const label = isLaps ? `${i + 1} · ${fmtKm(s.km)}` : s.km < 0.95 ? fmtKm(s.km) : String(i + 1);
         return (
           <View key={i} accessible accessibilityLabel={`${isLaps ? 'Volta' : 'Quilômetro'} ${i + 1}: ${fmtPace(splitPace(s))} por km${s.hr ? `, ${s.hr} bpm` : ''}`}
@@ -92,23 +115,31 @@ export function SplitsChart({ activityIds, preferLaps }: { activityIds: number[]
             <Text numberOfLines={1} style={{ width: labelW, fontFamily: f.body, fontSize: 12, color: c.muted }}>{label}</Text>
             <Text style={{ width: 40, fontFamily: best ? f.semi : f.medium, fontSize: 13, color: best ? c.accent : c.ink }}>{fmtPace(splitPace(s))}</Text>
             <View style={{ flex: 1, height: 12, justifyContent: 'center' }}>
-              <View style={{ width: `${width(s)}%`, height: 12, borderRadius: 4, backgroundColor: tone(s) }} />
+              <View style={{ width: `${width(s)}%`, height: 12, borderRadius: 4, backgroundColor: tone(s, i) }} />
             </View>
             {showHr ? <Text style={{ width: 32, textAlign: 'right', fontFamily: f.body, fontSize: 12, color: c.muted }}>{s.hr ?? '—'}</Text> : null}
             {showElev ? <Text style={{ width: 40, textAlign: 'right', fontFamily: f.body, fontSize: 12, color: s.elev > 0 ? c.ink : c.muted }}>{s.elev > 0 ? `+${s.elev}` : s.elev}</Text> : null}
+            {lt ? <Text style={{ width: 42, textAlign: 'right', fontFamily: f.semi, fontSize: 12, color: lt.status[i] ? STATUS[lt.status[i]!].color : c.faint }}>{lt.status[i] ? STATUS[lt.status[i]!].text : '—'}</Text> : null}
           </View>
         );
       })}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingTop: 2 }}>
-        <Swatch color={c.accent} label="Mais rápido que a média" />
-        <Swatch color={c.easy} label="Na média" />
-        <Swatch color="#4A525E" label="Mais lento" />
+        {lt ? <>
+          <Swatch color={c.accent} label={lt.mode === 'pace' ? 'No alvo' : 'Constante'} />
+          <Swatch color={c.mid} label="Rápido demais" />
+          <Swatch color={c.hard} label="Lento demais" />
+          <Swatch color="#4A525E" label="Recuperação / aquecimento" />
+        </> : <>
+          <Swatch color={c.accent} label="Mais rápido que a média" />
+          <Swatch color={c.easy} label="Na média" />
+          <Swatch color="#4A525E" label="Mais lento" />
+        </>}
       </View>
-      <Text style={{ fontFamily: f.body, fontSize: 11, color: c.faint }}>
+      {lt ? null : <Text style={{ fontFamily: f.body, fontSize: 11, color: c.faint }}>
         Mais rápido: {isLaps ? `volta ${sm.fastest + 1}` : `km ${sm.fastest + 1}`} ({fmtPace(sm.minPace)}/km) · mais lento: {isLaps ? `volta ${sm.slowest + 1}` : `km ${sm.slowest + 1}`} ({fmtPace(sm.maxPace)}/km)
-      </Text>
-    </View>
-    </View>
+      </Text>}
+    </Card>
+    </>
   );
 }
 

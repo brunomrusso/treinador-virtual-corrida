@@ -561,3 +561,24 @@ test('altimetria: mínimo, máximo, subida e descida com filtro de ruído', () =
   assert.equal(splitSummary(laps)!.fastest, 0);
   assert.equal(splitSummary(laps, 0.1)!.fastest, 1);
 });
+
+import { lapTargets, hardPaceRange } from '../src/index.ts';
+
+test('voltas: separa tiros das recuperações e compara com o alvo', () => {
+  const lap = (km: number, sec: number) => ({ km, sec, elev: 0, hr: null });
+  // aquecimento 1 km 6:15, 4 tiros de 400 m (~4:30/km), recuperações 200 m lentas
+  const laps = [lap(1, 375), lap(0.4, 108), lap(0.2, 90), lap(0.4, 106), lap(0.2, 92), lap(0.4, 120), lap(0.2, 88), lap(0.4, 100), lap(1, 380)];
+  const t = lapTargets(laps, { fast: 4.4, slow: 4.6 }, false)!;
+  assert.equal(t.workCount, 4);
+  assert.deepEqual(t.work, [false, true, false, true, false, true, false, true, false]);
+  assert.equal(t.status[5], 'slow');  // 5:00/km
+  assert.equal(t.status[7], 'fast');  // 4:10/km
+  assert.equal(t.okCount, 2);
+  const h = lapTargets(laps, null, true)!;
+  assert.equal(h.mode, 'consistency');
+  assert.equal(lapTargets([lap(1, 300), lap(1, 302), lap(1, 305)], { fast: 4.9, slow: 5.1 }, false), null, 'sem tiros');
+  const st = createPlan(half, TODAY);
+  const q = all(st).find(s => s.type === 'quality' && !s.test)!;
+  const r = hardPaceRange(st.profile, q)!;
+  assert.ok(r.fast > 2.5 && r.slow < 8 && r.fast <= r.slow);
+});

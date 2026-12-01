@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 import {
-  addDays, whySession, DAY_LONG, DAY_SHORT, estimateMinutes, fmtDuration, fmtPace, freeDaysForMakeup, hrCheck, kmDelta, parseDate, parseTime, previewTest, stepZones, targetLabel, weekday,
+  addDays, whySession, hardPaceRange, DAY_LONG, DAY_SHORT, estimateMinutes, fmtDuration, fmtPace, freeDaysForMakeup, hrCheck, kmDelta, parseDate, parseTime, previewTest, stepZones, targetLabel, weekday,
   type AthleteProfile, type Feeling, type Session,
 } from '@tvc/engine';
 import { ElevationProfile, IntensityChart } from '../../src/components/Charts';
@@ -12,7 +12,7 @@ import { RouteMap } from '../../src/components/RouteMap';
 import { SplitsChart } from '../../src/components/SplitsChart';
 import { PoweredByStrava } from '../../src/components/StravaBrand';
 import { Icon } from '../../src/components/Icon';
-import { Btn, Card, Choice, Display, Field, FieldRow, IconBtn, Label, Notice, Row, Screen, Stat, StatGrid, T, Tag } from '../../src/components/ui';
+import { Btn, Card, Choice, Display, Kicker, Field, FieldRow, IconBtn, Label, Notice, Row, Screen, Stat, StatGrid, T, Tag } from '../../src/components/ui';
 import { notify } from '../../src/lib/notify';
 import { stravaActivityUrl } from '../../src/lib/strava';
 import { usePlan } from '../../src/state/PlanContext';
@@ -105,16 +105,18 @@ export default function SessionScreen() {
         </Row>
       </View>
 
+      {/* Depois de feito, o que importa primeiro é como foi; o planejado vem embaixo */}
+      {st === 'done' ? <DoneSummary s={s} profile={plan.profile} /> : null}
+
+      {st === 'done' ? <View style={{ marginTop: 6 }}><Kicker>Como foi planejado</Kicker></View> : null}
       <Card style={{ borderRadius: 20 }}>
         <T muted size={12}>{s.terrain === 'trail' && s.dplus ? 'Perfil ilustrativo' : 'Estrutura do treino'}</T>
         {s.terrain === 'trail' && s.dplus && s.type !== 'quality' ? <ElevationProfile session={s} height={72} /> : <IntensityChart session={s} />}
       </Card>
 
-      <TerrainPicker session={s} onChange={t => setTerrain(s.id, t)} />
+      {st !== 'done' ? <TerrainPicker session={s} onChange={t => setTerrain(s.id, t)} /> : null}
 
       <WhyCard lines={whySession(plan, s.id)} />
-
-      {st === 'done' ? <DoneSummary s={s} profile={plan.profile} /> : null}
       {st === 'done' && s.test && mode === 'view' && !testRecorded ? (
         <Notice>
           <T size={13} color="#C9D0D9">{s.test === 'race' ? 'Registre seu tempo: uma prova é o melhor teste para atualizar seus ritmos.' : 'Falta registrar o resultado deste teste para atualizar seus ritmos e zonas.'}</T>
@@ -211,30 +213,41 @@ const FEELING_LABEL: Record<Feeling, string> = { easy: 'Fácil demais', ok: 'Na 
 function DoneSummary({ s, profile }: { s: Session; profile: AthleteProfile }) {
   const delta = kmDelta(s);
   const deltaText = delta == null || Math.abs(delta) < 0.3 ? 'como planejado' : delta > 0 ? `${delta} km a mais` : `${Math.abs(delta)} km a menos`;
+  const strava = !!s.activityIds?.length;
+  const hilly = s.terrain === 'trail' || /subida|ladeira|descida|power hiking|morro/i.test(s.title);
   return (
-    <Card highlight>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Display size={17}>Treino feito</Display>
-        <T size={12} color={c.accent}>{s.source === 'strava' ? 'via Strava' : 'registrado por você'}</T>
-      </Row>
-      <StatGrid items={[
-        { label: 'Planejado', value: String(s.km), unit: 'km' },
-        { label: 'Feito', value: String(s.realKm ?? s.km), unit: 'km' },
-        ...(s.realMin ? [{ label: 'Tempo', value: fmtDuration(Number(s.realMin)) }] : []),
-        ...(s.realAvgHr ? [{ label: 'FC média', value: String(s.realAvgHr), unit: 'bpm' }] : []),
-      ]} />
-      <T muted size={13}>{deltaText}{s.realDplus ? ` · ${s.realDplus} m de subida` : ''}{s.feeling ? ` · ${FEELING_LABEL[s.feeling].toLowerCase()}` : ''}{s.rpe ? ` · esforço ${s.rpe}/10` : ''}</T>
-      {s.note ? <T size={13}>“{s.note}”</T> : null}
-      {hrCheck(profile, s) ? <Notice tone="warn">{hrCheck(profile, s)!}</Notice> : null}
-      {s.activityIds?.length ? <RouteMap activityIds={s.activityIds} style={s.terrain === 'trail' ? 'outdoors' : 'dark'} /> : null}
-      {s.activityIds?.length ? <SplitsChart activityIds={s.activityIds} preferLaps={s.type === 'quality'} /> : null}
-      {s.activityIds?.length ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+    <>
+      <Card highlight>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <Display size={17}>Treino feito</Display>
+          <T size={12} color={c.accent}>{s.source === 'strava' ? 'via Strava' : 'registrado por você'}</T>
+        </Row>
+        <StatGrid items={[
+          { label: 'Planejado', value: String(s.km), unit: 'km' },
+          { label: 'Feito', value: String(s.realKm ?? s.km), unit: 'km' },
+          ...(s.realMin ? [{ label: 'Tempo', value: fmtDuration(Number(s.realMin)) }] : []),
+          ...(s.realAvgHr ? [{ label: 'FC média', value: String(s.realAvgHr), unit: 'bpm' }] : []),
+        ]} />
+        <T muted size={13}>{deltaText}{s.realDplus ? ` · ${s.realDplus} m de subida` : ''}{s.feeling ? ` · ${FEELING_LABEL[s.feeling].toLowerCase()}` : ''}{s.rpe ? ` · esforço ${s.rpe}/10` : ''}</T>
+        {s.note ? <T size={13}>“{s.note}”</T> : null}
+        {hrCheck(profile, s) ? <Notice tone="warn">{hrCheck(profile, s)!}</Notice> : null}
+      </Card>
+
+      {strava ? (
+        <Card>
+          <Display size={15}>Percurso</Display>
+          <RouteMap activityIds={s.activityIds!} style={s.terrain === 'trail' ? 'outdoors' : 'dark'} />
+        </Card>
+      ) : null}
+      {strava ? <SplitsChart activityIds={s.activityIds!} preferLaps={s.type === 'quality'}
+        target={s.type === 'quality' ? hardPaceRange(profile, s) : null} hilly={hilly} /> : null}
+      {strava ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 4 }}>
           <Text accessibilityRole="link" onPress={() => Linking.openURL(stravaActivityUrl(s.activityIds![0]))} style={{ color: '#FC5200', fontFamily: f.semi, fontSize: 14, textDecorationLine: 'underline' }}>View on Strava</Text>
           <PoweredByStrava />
         </View>
       ) : null}
-    </Card>
+    </>
   );
 }
 

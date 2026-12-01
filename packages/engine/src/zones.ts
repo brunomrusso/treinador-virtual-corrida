@@ -101,3 +101,11 @@ export function testKindFor(p: AthleteProfile): TestKind {
   const m = athleteModel(p);
   return p.level === 'ini' || (!m.trail && m.ref <= 10) ? '3k' : '30min';
 }
+
+/** Faixa de ritmo (min/km) da parte forte de um treino de qualidade, para comparar com as voltas do relógio. */
+export function hardPaceRange(p: AthleteProfile, s: Session): { fast: number; slow: number } | null {
+  const zs = stepZones(p, s).filter((z): z is ZoneNumber => z != null && z >= 3);
+  if (!zs.length) return null;
+  const pz = paceZones(athleteModel(p))[Math.max(...zs) - 1];
+  return { fast: Math.min(pz.fast, pz.slow), slow: Math.max(pz.fast, pz.slow) };
+}
