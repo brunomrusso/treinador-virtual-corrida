@@ -1,15 +1,36 @@
 {
   "expo": {
-    "name": "Ritmia",
+    "name": "Runquivo",
     "slug": "treinador-virtual-corrida",
     "scheme": "tvc",
     "version": "0.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
-    "ios": { "supportsTablet": false, "bundleIdentifier": "com.brunomrusso.tvc" },
-    "android": { "package": "com.brunomrusso.tvc" },
-    "web": { "bundler": "metro", "output": "single" },
-    "plugins": ["expo-router"],
-    "experiments": { "typedRoutes": false }
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.brunomrusso.tvc"
+    },
+    "android": {
+      "package": "com.brunomrusso.tvc",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#090B0D"
+      }
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/favicon.png",
+      "backgroundColor": "#090B0D",
+      "themeColor": "#090B0D"
+    },
+    "plugins": [
+      "expo-router"
+    ],
+    "experiments": {
+      "typedRoutes": false
+    },
+    "icon": "./assets/icon.png",
+    "backgroundColor": "#090B0D"
   }
 }

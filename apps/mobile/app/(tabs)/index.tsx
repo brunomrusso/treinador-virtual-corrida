@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Text, View } from 'react-native';
+import { Image, Text, View } from 'react-native';
 import {
   currentWeek, DAY_LONG, diffDays, estimateMinutes, fmtDuration, kmDelta, parseDate, PHASES, stepZones, targetLabel, weekday, weekDoneKm, weekPlannedKm,
   type Session,
@@ -9,19 +9,15 @@ import { Icon } from '../../src/components/Icon';
 import { SessionRow, statusOf, WeekStrip } from '../../src/components/SessionRow';
 import { TerrainPicker } from '../../src/components/TerrainPicker';
 import { Btn, Card, Display, Kicker, Notice, Progress, Row, Screen, Stat, T } from '../../src/components/ui';
-import { useAuth } from '../../src/state/AuthContext';
 import { usePlan } from '../../src/state/PlanContext';
 import { c, f, typeLabel } from '../../src/theme';
 
 const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const longDate = (s: string) => { const d = parseDate(s); return `${DAY_LONG[weekday(s)][0].toUpperCase()}${DAY_LONG[weekday(s)].slice(1)}, ${d.getDate()} de ${MONTHS[d.getMonth()]}`; };
-const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; };
 
 export default function Today() {
   const { plan, today, setStatus, setTerrain, recovered } = usePlan();
-  const { session } = useAuth();
   if (!plan) return null;
-  const name = String(session?.user.user_metadata?.display_name ?? '').split(' ')[0];
   const all = plan.weeks.flatMap(w => w.sessions);
   const todayS = all.find(s => s.date === today);
   const next = todayS ?? all.filter(s => s.date >= today && s.status === 'pending').sort((a, b) => (a.date < b.date ? -1 : 1))[0];
@@ -32,10 +28,10 @@ export default function Today() {
 
   return (
     <Screen>
-      <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <View style={{ flex: 1 }}>
+      <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+        <View style={{ flex: 1, gap: 6 }}>
+          <Image source={require('../../assets/brand/logo-horizontal.png')} accessibilityLabel="Runquivo" style={{ width: 160, height: 18 }} resizeMode="contain" />
           <T muted size={13}>{longDate(today)}</T>
-          <Display size={26}>{greeting()}{name ? `, ${name}` : ''}</Display>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 7, paddingHorizontal: 11, borderRadius: 99, backgroundColor: c.raised, borderWidth: 1, borderColor: c.line }}>
           <Icon name="flag" size={14} color={c.accent} strokeWidth={2.2} />

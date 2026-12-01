@@ -81,7 +81,7 @@ const hex = (c: string) => c.replace('#', '');
 export function staticMapUrl(opts: { routes: [number, number][][]; token: string; style: MapStyle; width: number; height: number; color?: string; startColor?: string }): string | null {
   const routes = opts.routes.filter(r => r.length > 1);
   if (!routes.length || !opts.token) return null;
-  const color = hex(opts.color ?? '#C6F432'), startColor = hex(opts.startColor ?? '#5EEAD4');
+  const color = hex(opts.color ?? '#B4FF00'), startColor = hex(opts.startColor ?? '#5EEAD4');
   const w = Math.max(80, Math.min(1280, Math.round(opts.width))), h = Math.max(80, Math.min(1280, Math.round(opts.height)));
   let budget = Math.max(40, Math.floor(260 / routes.length));
   for (;;) {
@@ -89,7 +89,7 @@ export function staticMapUrl(opts: { routes: [number, number][][]; token: string
     const first = routes[0][0], last = routes[routes.length - 1][routes[routes.length - 1].length - 1];
     const ll = (p: [number, number]) => `${p[1].toFixed(5)},${p[0].toFixed(5)}`;
     const overlays = [
-      ...enc.map(p => `path-7+0B0D10-0.55(${p})`),
+      ...enc.map(p => `path-7+090B0D-0.55(${p})`),
       ...enc.map(p => `path-4+${color}-1(${p})`),
       `pin-s+${startColor}(${ll(first)})`,
       `pin-s+${color}(${ll(last)})`,

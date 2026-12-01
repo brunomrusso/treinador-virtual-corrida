@@ -1,6 +1,6 @@
-// Visual "esportivo premium escuro": grafite + verde-limão, números em Space Grotesk, texto em Inter.
+// Identidade Runquivo: preto #090B0D + verde elétrico #B4FF00 + branco, números em Space Grotesk, texto em Inter.
 export const c = {
-  bg: '#0B0D10',
+  bg: '#090B0D',
   surface: '#14181D',
   surface2: '#0F1216',
   raised: '#161A20',
@@ -9,8 +9,8 @@ export const c = {
   ink: '#F2F4F7',
   muted: '#A3ACB9',
   faint: '#6B7480',
-  accent: '#C6F432',
-  accentInk: '#0B0D10',
+  accent: '#B4FF00',
+  accentInk: '#090B0D',
   accentSoft: '#1F2A0B',
   easy: '#5EEAD4',
   hard: '#FB7185',

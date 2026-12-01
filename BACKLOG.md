@@ -44,8 +44,8 @@ Prioridade de cima para baixo. Atualizado em 30/11/2026.
 ## P4 — Visual e uso
 - [ ] Remarcar treino arrastando na faixa da semana; deslizar entre semanas na aba Hoje
 - [ ] Telas de carregamento com o formato do conteúdo; estados vazios melhores
-- [x] Nome: **Ritmia** (antes "Passada")
-- [ ] Identidade visual: ícone e tela de abertura; conferir marca no INPI e domínio
+- [x] Nome e identidade: **Runquivo** (logo RQ, #B4FF00 / #090B0D / #FFFFFF; ícone e favicon)
+- [ ] Conferir marca no INPI, domínio e @ no Instagram; tela de abertura (splash) no app instalável
 - [x] Botão oficial "Connect with Strava" e logo "Powered by Strava" (guia de marca)
 - [ ] Descrição correta do app no painel do Strava
 - [ ] Funcionar sem internet: guardar a semana no aparelho

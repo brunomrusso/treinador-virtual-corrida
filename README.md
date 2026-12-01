@@ -1,4 +1,4 @@
-# Ritmia — treinador virtual de corrida
+# Runquivo — treinamento inteligente de corrida
 
 App de planilhas de corrida que se adaptam ao atleta: rua e trail, todas as distâncias, iniciante a avançado.
 

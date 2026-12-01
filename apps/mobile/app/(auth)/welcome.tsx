@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { View, Image } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { Icon, type IconName } from '../../src/components/Icon';
@@ -32,10 +32,7 @@ export default function Welcome() {
       </Svg>
 
       <View style={{ paddingTop: insets.top + 20, paddingHorizontal: 24, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name="logo" size={20} color={c.accentInk} strokeWidth={2.4} />
-        </View>
-        <Display size={18}>Ritmia</Display>
+        <Image source={require('../../assets/brand/logo-horizontal.png')} accessibilityLabel="Runquivo" style={{ width: 196, height: 22 }} resizeMode="contain" />
       </View>
 
       <View style={{ marginTop: 'auto', paddingHorizontal: 24, paddingBottom: insets.bottom + 24, gap: 22, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
