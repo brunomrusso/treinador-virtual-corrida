@@ -49,9 +49,11 @@ function splitsOf(a: Record<string, any>) {
   const splits = Array.isArray(a.splits_metric) ? a.splits_metric.map((x: any) => ({
     km: Math.round((x.distance ?? 0) / 10) / 100, sec: Math.round(x.moving_time ?? x.elapsed_time ?? 0), elev: Math.round(x.elevation_difference ?? 0), hr: hr(x),
   })).filter((x: any) => x.km > 0.05 && x.sec > 0) : [];
+  // Voltas: tempo total (elapsed), para não sumirem as pausas paradas; "mov" guarda o tempo em movimento
   const laps = Array.isArray(a.laps) ? a.laps.map((x: any) => ({
-    km: Math.round((x.distance ?? 0) / 10) / 100, sec: Math.round(x.moving_time ?? x.elapsed_time ?? 0), elev: Math.round(x.total_elevation_gain ?? 0), hr: hr(x),
-  })).filter((x: any) => x.km > 0.02 && x.sec > 0) : [];
+    km: Math.round((x.distance ?? 0) / 10) / 100, sec: Math.round(x.elapsed_time ?? x.moving_time ?? 0), mov: Math.round(x.moving_time ?? 0),
+    elev: Math.round(x.total_elevation_gain ?? 0), hr: hr(x),
+  })).filter((x: any) => x.sec > 0) : [];
   return { splits, laps };
 }
 
@@ -166,12 +168,14 @@ Deno.serve(async req => {
         const { data: row } = await admin.from('strava_activities').select('splits, laps, profile').eq('id', id).eq('user_id', user.id).maybeSingle();
         if (!row) return json({ error: 'Atividade não encontrada' }, 404);
         const out = { splits: row.splits ?? [], laps: row.laps ?? [], profile: row.profile ?? [] };
-        if (row.splits && row.profile) return json(out);
+        // Voltas gravadas antes de guardarmos as pausas (sem "mov"): busca de novo uma vez
+        const oldLaps = Array.isArray(row.laps) && row.laps.length > 0 && row.laps[0]?.mov === undefined;
+        if (row.splits && row.profile && !oldLaps) return json(out);
         const { data: conn } = await admin.from('strava_connections').select('*').eq('user_id', user.id).maybeSingle<Conn>();
         if (!conn) return json(out);
         const headers = { Authorization: `Bearer ${await freshToken(conn)}` };
         const patch: Record<string, unknown> = {};
-        if (!row.splits) {
+        if (!row.splits || oldLaps) {
           const res = await fetch(`https://www.strava.com/api/v3/activities/${id}`, { headers });
           if (res.status === 429) return json({ error: 'O Strava pediu uma pausa. Tente daqui a alguns minutos.' }, 429);
           if (res.ok) Object.assign(patch, splitsOf(await res.json()));

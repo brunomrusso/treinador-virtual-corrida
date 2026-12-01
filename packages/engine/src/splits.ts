@@ -1,5 +1,8 @@
 /** Uma parcial (km do Strava) ou volta do relógio: distância, tempo em movimento, desnível e FC média. */
-export interface Split { km: number; sec: number; elev: number; hr: number | null }
+export interface Split { km: number; sec: number; elev: number; hr: number | null; /** tempo em movimento (voltas) */ mov?: number }
+
+/** Volta em que a pessoa ficou praticamente parada (pausa entre tiros): menos de 50 m. */
+export const isStop = (s: Split) => s.km < 0.05;
 
 /** Ritmo em min/km. */
 export const splitPace = (s: Split) => s.sec / 60 / Math.max(s.km, 0.01);
@@ -23,7 +26,8 @@ export interface SplitSummary { avgPace: number; fastest: number; slowest: numbe
  */
 export function splitSummary(list: Split[], minKm = 0.3): SplitSummary | null {
   if (!list.length) return null;
-  const km = list.reduce((a, s) => a + s.km, 0), sec = list.reduce((a, s) => a + s.sec, 0);
+  const moving = list.filter(s => !isStop(s)); // pausas paradas não entram no ritmo médio
+  const km = moving.reduce((a, s) => a + s.km, 0), sec = moving.reduce((a, s) => a + s.sec, 0);
   const valid = list.map((s, i) => ({ i, p: splitPace(s), ok: s.km >= minKm })).filter(x => x.ok);
   const pool = valid.length ? valid : list.map((s, i) => ({ i, p: splitPace(s), ok: true }));
   const fastest = pool.reduce((a, b) => (b.p < a.p ? b : a)), slowest = pool.reduce((a, b) => (b.p > a.p ? b : a));

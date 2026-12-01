@@ -597,3 +597,16 @@ test('voltas: parada longa no meio não transforma recuperações em tiros (subi
   assert.equal(t.work[0], false); assert.equal(t.work[15], false); assert.equal(t.work[4], true);
   assert.ok(t.spreadPct >= 5 && t.spreadPct <= 7);
 });
+
+import { isStop } from '../src/index.ts';
+
+test('voltas: pausa parada aparece, mas não conta como tiro nem no ritmo médio', () => {
+  const lap = (km: number, sec: number) => ({ km, sec, elev: 0, hr: null });
+  const laps = [lap(1, 375), lap(0.16, 45), lap(0.18, 75), lap(0.16, 45), lap(0.01, 90), lap(0.16, 44), lap(1, 380)];
+  assert.ok(isStop(laps[4]));
+  const t = lapTargets(laps, null)!;
+  assert.equal(t.work[4], false);
+  assert.equal(t.workCount, 3);
+  const sm = splitSummary(laps, 0.1)!;
+  assert.ok(sm.avgPace < 7, 'os 90 s parado não deixam a média absurda');
+});

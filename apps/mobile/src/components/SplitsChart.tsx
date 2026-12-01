@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
-import { fmtPace, lapsAreUseful, lapTargets, splitPace, splitSummary, type LapStatus, type Split } from '@tvc/engine';
+import { fmtPace, isStop, lapsAreUseful, lapTargets, splitPace, splitSummary, type LapStatus, type Split } from '@tvc/engine';
 import { stravaDetail, type ActivityDetail } from '../lib/strava';
 import { ElevationChart, hasElevation } from './ElevationChart';
 import { c, f } from '../theme';
 import { Card, Segmented } from './ui';
 
+const fmtClock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
 const fmtKm = (km: number) => (km >= 0.995 ? `${km.toFixed(Math.abs(km - Math.round(km)) < 0.05 ? 0 : 1)} km` : `${Math.round(km * 1000)} m`).replace('.', ',');
 
 /**
@@ -114,7 +115,21 @@ export function SplitsChart({ activityIds, preferLaps, target }: {
 
       {list.map((s, i) => {
         const best = !lt && i === sm.fastest;
-        const label = isLaps ? `${i + 1} · ${fmtKm(s.km)}` : s.km < 0.95 ? fmtKm(s.km) : String(i + 1);
+        const stop = isLaps && isStop(s);
+        const label = isLaps ? `${i + 1} · ${stop ? 'parado' : fmtKm(s.km)}` : s.km < 0.95 ? fmtKm(s.km) : String(i + 1);
+        if (stop) return (
+          <View key={i} accessible accessibilityLabel={`Volta ${i + 1}: parado por ${fmtClock(s.sec)}`}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 22 }}>
+            <Text numberOfLines={1} style={{ width: labelW, fontFamily: f.body, fontSize: 12, color: c.muted }}>{label}</Text>
+            <Text style={{ width: 40, fontFamily: f.medium, fontSize: 13, color: c.muted }}>{fmtClock(s.sec)}</Text>
+            <View style={{ flex: 1, height: 12, justifyContent: 'center' }}>
+              <View style={{ width: '100%', height: 0, borderTopWidth: 1, borderStyle: 'dashed', borderColor: '#4A525E' }} />
+            </View>
+            {showHr ? <Text style={{ width: 32, textAlign: 'right', fontFamily: f.body, fontSize: 12, color: c.muted }}>{s.hr ?? '—'}</Text> : null}
+            {showElev ? <Text style={{ width: 40 }} /> : null}
+            {judged ? <Text style={{ width: 42, textAlign: 'right', fontFamily: f.body, fontSize: 12, color: c.faint }}>—</Text> : null}
+          </View>
+        );
         return (
           <View key={i} accessible accessibilityLabel={`${isLaps ? 'Volta' : 'Quilômetro'} ${i + 1}: ${fmtPace(splitPace(s))} por km${s.hr ? `, ${s.hr} bpm` : ''}`}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 22 }}>
