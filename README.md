@@ -34,7 +34,7 @@ Pré-requisitos: Node 22+, conta grátis no [Supabase](https://supabase.com), ap
    cd apps/mobile && npx expo install --fix   # alinha as versões com o SDK atual do Expo
    ```
 2. **Criar o banco**: no Supabase, crie um projeto. Em *SQL Editor*, cole e rode, **em ordem**, cada arquivo de
-   `supabase/migrations/`, em ordem de nome (`20261130000000_init.sql`, `20261130120000_trail_terrain.sql`, `20261130180000_feedback_strava.sql`, `20261130200000_zones_tests.sql`, `20261130220000_races.sql`, `20261201000000_consent_conflict.sql`, `20261201100000_strava_activities.sql`, `20261202000000_save_plan_delta.sql`, `20261202100000_strava_splits.sql`). (Ou, com a CLI: `npx supabase link` e `npx supabase db push`.)
+   `supabase/migrations/`, em ordem de nome (`20261130000000_init.sql`, `20261130120000_trail_terrain.sql`, `20261130180000_feedback_strava.sql`, `20261130200000_zones_tests.sql`, `20261130220000_races.sql`, `20261201000000_consent_conflict.sql`, `20261201100000_strava_activities.sql`, `20261202000000_save_plan_delta.sql`, `20261202100000_strava_splits.sql`, `20261202200000_strava_profile.sql`). (Ou, com a CLI: `npx supabase link` e `npx supabase db push`.)
 3. **Login por e-mail**: em *Authentication → Sign In / Providers → Email*, deixe ativo.
    Para testar mais rápido, desative "Confirm email"; reative antes de lançar.
 4. **Variáveis**: copie `apps/mobile/.env.example` para `apps/mobile/.env` e preencha URL e *anon key*

@@ -17,11 +17,14 @@ export function lapsAreUseful(laps: Split[]): boolean {
 
 export interface SplitSummary { avgPace: number; fastest: number; slowest: number; minPace: number; maxPace: number; avgHr: number | null }
 
-/** Ritmo médio, parcial mais rápida/lenta (índices; ignora pedaços < 300 m) e FC média ponderada pelo tempo. */
-export function splitSummary(list: Split[]): SplitSummary | null {
+/**
+ * Ritmo médio, parcial mais rápida/lenta (índices) e FC média ponderada pelo tempo.
+ * Ignora pedaços menores que `minKm` (300 m por padrão; nas voltas de tiro use menos, ex. 0,1).
+ */
+export function splitSummary(list: Split[], minKm = 0.3): SplitSummary | null {
   if (!list.length) return null;
   const km = list.reduce((a, s) => a + s.km, 0), sec = list.reduce((a, s) => a + s.sec, 0);
-  const valid = list.map((s, i) => ({ i, p: splitPace(s), ok: s.km >= 0.3 })).filter(x => x.ok);
+  const valid = list.map((s, i) => ({ i, p: splitPace(s), ok: s.km >= minKm })).filter(x => x.ok);
   const pool = valid.length ? valid : list.map((s, i) => ({ i, p: splitPace(s), ok: true }));
   const fastest = pool.reduce((a, b) => (b.p < a.p ? b : a)), slowest = pool.reduce((a, b) => (b.p > a.p ? b : a));
   const withHr = list.filter(s => s.hr);
@@ -30,4 +33,19 @@ export function splitSummary(list: Split[]): SplitSummary | null {
     avgPace: sec / 60 / Math.max(km, 0.01), fastest: fastest.i, slowest: slowest.i, minPace: fastest.p, maxPace: slowest.p,
     avgHr: hrSec ? Math.round(withHr.reduce((a, s) => a + s.hr! * s.sec, 0) / hrSec) : null,
   };
+}
+
+/** Ponto do perfil de altimetria: [km, altitude em m]. */
+export type ProfilePoint = [number, number];
+
+/** Altitude mínima/máxima e subida/descida acumuladas (com filtro de 2 m para não somar ruído do GPS). */
+export function profileStats(p: ProfilePoint[]) {
+  if (p.length < 2) return null;
+  let gain = 0, loss = 0, ref = p[0][1];
+  for (const [, a] of p) {
+    if (a - ref >= 2) { gain += a - ref; ref = a; }
+    else if (ref - a >= 2) { loss += ref - a; ref = a; }
+  }
+  const alts = p.map(x => x[1]);
+  return { min: Math.min(...alts), max: Math.max(...alts), gain: Math.round(gain), loss: Math.round(loss), km: p[p.length - 1][0] };
 }

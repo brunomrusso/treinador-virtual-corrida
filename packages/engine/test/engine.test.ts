@@ -547,3 +547,17 @@ test('parciais: ritmo, mais rápida/lenta e voltas úteis', () => {
   assert.equal(lapsAreUseful([{ km: 2, sec: 700, elev: 0, hr: null }, { km: 0.8, sec: 180, elev: 0, hr: null }, { km: 0.2, sec: 90, elev: 0, hr: null }]), true);
   assert.equal(lapsAreUseful([km(300)]), false);
 });
+
+import { profileStats } from '../src/index.ts';
+
+test('altimetria: mínimo, máximo, subida e descida com filtro de ruído', () => {
+  const st = profileStats([[0, 700], [0.5, 701], [1, 720], [1.5, 710], [2, 750], [2.5, 749], [3, 700]])!;
+  assert.equal(st.min, 700); assert.equal(st.max, 750);
+  assert.equal(st.gain, 60); assert.equal(st.loss, 60);
+  assert.equal(st.km, 3);
+  assert.equal(profileStats([[0, 1]]), null);
+  // voltas de tiro: pedaços de 160 m contam como mais rápidos com minKm menor
+  const laps = [{ km: 1, sec: 375, elev: 0, hr: null }, { km: 0.16, sec: 45, elev: 0, hr: null }, { km: 0.18, sec: 75, elev: 0, hr: null }];
+  assert.equal(splitSummary(laps)!.fastest, 0);
+  assert.equal(splitSummary(laps, 0.1)!.fastest, 1);
+});

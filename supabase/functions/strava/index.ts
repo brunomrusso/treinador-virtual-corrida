@@ -55,6 +55,18 @@ function splitsOf(a: Record<string, any>) {
   return { splits, laps };
 }
 
+/** Altimetria: até ~200 pontos [km, altitude], amostrados ao longo da distância. Sem altitude → []. */
+function profileOf(st: Record<string, any>): [number, number][] {
+  const alt: number[] = st?.altitude?.data ?? [], dist: number[] = st?.distance?.data ?? [];
+  const n = Math.min(alt.length, dist.length);
+  if (n < 2) return [];
+  const step = Math.max(1, Math.ceil(n / 200));
+  const out: [number, number][] = [];
+  for (let i = 0; i < n; i += step) out.push([Math.round(dist[i] / 10) / 100, Math.round(alt[i])]);
+  if (out[out.length - 1][0] !== Math.round(dist[n - 1] / 10) / 100) out.push([Math.round(dist[n - 1] / 10) / 100, Math.round(alt[n - 1])]);
+  return out;
+}
+
 interface Conn { user_id: string; athlete_id: number; athlete_name: string | null; access_token: string; refresh_token: string; expires_at: number; last_sync_at: string | null }
 
 async function tokenRequest(params: Record<string, string>) {
@@ -151,17 +163,26 @@ Deno.serve(async req => {
       case 'detail': {
         const id = Number(body.id);
         if (!id) return json({ error: 'id ausente' }, 400);
-        const { data: row } = await admin.from('strava_activities').select('splits, laps').eq('id', id).eq('user_id', user.id).maybeSingle();
+        const { data: row } = await admin.from('strava_activities').select('splits, laps, profile').eq('id', id).eq('user_id', user.id).maybeSingle();
         if (!row) return json({ error: 'Atividade não encontrada' }, 404);
-        if (row.splits) return json({ splits: row.splits, laps: row.laps ?? [] });
+        const out = { splits: row.splits ?? [], laps: row.laps ?? [], profile: row.profile ?? [] };
+        if (row.splits && row.profile) return json(out);
         const { data: conn } = await admin.from('strava_connections').select('*').eq('user_id', user.id).maybeSingle<Conn>();
-        if (!conn) return json({ splits: [], laps: [] });
-        const res = await fetch(`https://www.strava.com/api/v3/activities/${id}`, { headers: { Authorization: `Bearer ${await freshToken(conn)}` } });
-        if (res.status === 429) return json({ error: 'O Strava pediu uma pausa. Tente daqui a alguns minutos.' }, 429);
-        if (!res.ok) return json({ splits: [], laps: [] });
-        const d = splitsOf(await res.json());
-        await admin.from('strava_activities').update(d).eq('id', id).eq('user_id', user.id);
-        return json(d);
+        if (!conn) return json(out);
+        const headers = { Authorization: `Bearer ${await freshToken(conn)}` };
+        const patch: Record<string, unknown> = {};
+        if (!row.splits) {
+          const res = await fetch(`https://www.strava.com/api/v3/activities/${id}`, { headers });
+          if (res.status === 429) return json({ error: 'O Strava pediu uma pausa. Tente daqui a alguns minutos.' }, 429);
+          if (res.ok) Object.assign(patch, splitsOf(await res.json()));
+        }
+        if (!row.profile) {
+          const res = await fetch(`https://www.strava.com/api/v3/activities/${id}/streams?keys=altitude,distance&key_by_type=true`, { headers });
+          if (res.ok) patch.profile = profileOf(await res.json());
+          else if (res.status === 404) patch.profile = []; // sem GPS/altitude (esteira): não busca de novo
+        }
+        if (Object.keys(patch).length) await admin.from('strava_activities').update(patch).eq('id', id).eq('user_id', user.id);
+        return json({ ...out, ...patch });
       }
 
       case 'disconnect': {

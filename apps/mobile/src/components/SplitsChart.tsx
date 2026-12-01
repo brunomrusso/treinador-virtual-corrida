@@ -1,18 +1,19 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { fmtPace, lapsAreUseful, splitPace, splitSummary, type Split } from '@tvc/engine';
-import { stravaDetail } from '../lib/strava';
+import { stravaDetail, type ActivityDetail } from '../lib/strava';
+import { ElevationChart } from './ElevationChart';
 import { c, f } from '../theme';
 import { Segmented } from './ui';
 
-const fmtKm = (km: number) => (km >= 0.995 ? km.toFixed(km % 1 < 0.05 ? 0 : 1) : `${Math.round(km * 1000)} m`).replace('.', ',');
+const fmtKm = (km: number) => (km >= 0.995 ? `${km.toFixed(Math.abs(km - Math.round(km)) < 0.05 ? 0 : 1)} km` : `${Math.round(km * 1000)} m`).replace('.', ',');
 
 /**
  * Como foi cada km (e cada volta marcada no relógio): barra maior = mais rápido.
  * Verde-limão = mais rápido que a média, azul = na média, cinza = mais lento. Dados do Strava.
  */
 export function SplitsChart({ activityIds, preferLaps }: { activityIds: number[]; preferLaps?: boolean }) {
-  const [data, setData] = useState<{ splits: Split[]; laps: Split[] } | null>(null);
+  const [data, setData] = useState<ActivityDetail | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [view, setView] = useState<'km' | 'laps'>('km');
   const key = activityIds.join(',');
@@ -23,7 +24,10 @@ export function SplitsChart({ activityIds, preferLaps }: { activityIds: number[]
     Promise.all(activityIds.map(stravaDetail))
       .then(rs => {
         if (!alive) return;
-        const d = { splits: rs.flatMap(r => r.splits), laps: rs.flatMap(r => r.laps) };
+        // várias atividades no mesmo treino: junta as parciais; a altimetria continua a distância da anterior
+        let off = 0;
+        const profile = rs.flatMap(r => { const p = r.profile.map(([km, a]) => [km + off, a] as [number, number]); off += r.profile.at(-1)?.[0] ?? 0; return p; });
+        const d = { splits: rs.flatMap(r => r.splits), laps: rs.flatMap(r => r.laps), profile };
         setData(d);
         if (preferLaps && lapsAreUseful(d.laps)) setView('laps');
       })
@@ -39,14 +43,17 @@ export function SplitsChart({ activityIds, preferLaps }: { activityIds: number[]
   );
   if (!data) return <View style={{ paddingVertical: 8 }}><ActivityIndicator color={c.accent} /></View>;
   const hasLaps = lapsAreUseful(data.laps);
-  const list = view === 'laps' && hasLaps ? data.laps : data.splits;
-  const sm = splitSummary(list);
-  if (!sm || list.length < 2) return data.splits.length || data.laps.length ? null
+  const isLaps = view === 'laps' && hasLaps;
+  const list = isLaps ? data.laps : data.splits;
+  const minKm = isLaps ? 0.1 : 0.3; // nas voltas, tiros curtos contam como "mais rápido"
+  const sm = splitSummary(list, minKm);
+  const elevation = <ElevationChart profile={data.profile} />;
+  if (!sm || list.length < 2) return data.splits.length || data.laps.length ? elevation
     : <Text style={{ fontFamily: f.body, fontSize: 12, color: c.muted }}>Sem parciais para esta corrida (atividade sem GPS ou sem distância por km).</Text>;
 
   const showHr = list.some(s => s.hr), showElev = list.some(s => Math.abs(s.elev) >= 3);
   // barra: velocidade relativa entre a parcial mais lenta e a mais rápida (35%–100%), ignorando pedaços muito curtos
-  const speeds = list.filter(s => s.km >= 0.3).map(s => 1 / splitPace(s));
+  const speeds = list.filter(s => s.km >= minKm).map(s => 1 / splitPace(s));
   const vMin = Math.min(...speeds), vMax = Math.max(...speeds);
   const width = (s: Split) => {
     const v = Math.min(vMax, Math.max(vMin, 1 / splitPace(s)));
@@ -56,10 +63,11 @@ export function SplitsChart({ activityIds, preferLaps }: { activityIds: number[]
     const d = (splitPace(s) - sm.avgPace) / sm.avgPace;
     return d < -0.02 ? c.accent : d > 0.03 ? '#4A525E' : c.easy;
   };
-  const labelW = view === 'laps' ? 70 : 34;
-  const isLaps = view === 'laps' && hasLaps;
+  const labelW = isLaps ? 78 : 44;
 
   return (
+    <View style={{ gap: 18 }}>
+    {elevation}
     <View style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <Text style={{ fontFamily: f.semi, fontSize: 15, color: c.ink }}>{isLaps ? 'Voltas' : 'Parciais por km'}</Text>
@@ -91,9 +99,24 @@ export function SplitsChart({ activityIds, preferLaps }: { activityIds: number[]
           </View>
         );
       })}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingTop: 2 }}>
+        <Swatch color={c.accent} label="Mais rápido que a média" />
+        <Swatch color={c.easy} label="Na média" />
+        <Swatch color="#4A525E" label="Mais lento" />
+      </View>
       <Text style={{ fontFamily: f.body, fontSize: 11, color: c.faint }}>
         Mais rápido: {isLaps ? `volta ${sm.fastest + 1}` : `km ${sm.fastest + 1}`} ({fmtPace(sm.minPace)}/km) · mais lento: {isLaps ? `volta ${sm.slowest + 1}` : `km ${sm.slowest + 1}`} ({fmtPace(sm.maxPace)}/km)
       </Text>
+    </View>
+    </View>
+  );
+}
+
+function Swatch({ color, label }: { color: string; label: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+      <View style={{ width: 9, height: 9, borderRadius: 2, backgroundColor: color }} />
+      <Text style={{ fontFamily: f.body, fontSize: 11, color: c.muted }}>{label}</Text>
     </View>
   );
 }
