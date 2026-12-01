@@ -1,6 +1,6 @@
 # Backlog
 
-Prioridade de cima para baixo. Atualizado em 30/11/2026.
+Prioridade de cima para baixo. Atualizado em 01/12/2026.
 
 ## P1 — Antes de convidar os primeiros usuários
 
@@ -25,6 +25,7 @@ Prioridade de cima para baixo. Atualizado em 30/11/2026.
 ## P2 — Escala e custo
 - [x] Strava por webhooks: corridas guardadas no banco em tempo real; app só consulta o Strava se a última consulta tiver mais de 6 h
 - [x] Mapa do percurso (trajeto do Strava) no treino feito
+- [x] Parciais por km e voltas do relógio no treino feito (Strava)
 - [x] Mapa com fundo (Mapbox, imagem estática sob demanda: escuro na rua, Outdoors no trail)
 - [x] Salvar só semanas/treinos alterados (`save_plan_delta`; cai no salvamento completo se a migration não estiver aplicada)
 - [ ] Rotina diária no servidor (Edge Function + cron): avaliar semana, sincronizar Strava, disparar notificações
@@ -50,7 +51,7 @@ Prioridade de cima para baixo. Atualizado em 30/11/2026.
 - [ ] Conferir marca no INPI, domínio e @ no Instagram; tela de abertura (splash) no app instalável
 - [x] Botão oficial "Connect with Strava" e logo "Powered by Strava" (guia de marca)
 - [ ] Descrição correta do app no painel do Strava
-- [ ] Funcionar sem internet: guardar a semana no aparelho
+- [ ] Funcionar sem internet: guardar a semana no aparelho (o app já abre offline; faltam os dados do plano)
 
 ## Negócio
 - [ ] Modo assessoria: treinador acompanha vários alunos, ajusta treinos, vê quem não treinou (papel `coach` já previsto no banco)
@@ -60,3 +61,7 @@ Prioridade de cima para baixo. Atualizado em 30/11/2026.
 Motor de treino com testes · Supabase multiusuário com RLS · app Expo (web no Render) · visual premium escuro ·
 trail com trilha/esteira/rua · retomada após pausa · Strava (importar corridas) · feedback do treino ·
 zonas de ritmo/FC/esforço + testes de avaliação · calendário de provas (A/B/C) · seletor de data
+
+## Feito (01/12/2026)
+Aba Evolução · "Por que este treino?" · gravação incremental · mapa Mapbox · parciais e voltas ·
+identidade Runquivo · cabeçalhos padronizados · app instalável (PWA)
