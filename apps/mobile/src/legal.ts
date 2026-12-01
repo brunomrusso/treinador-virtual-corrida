@@ -2,7 +2,7 @@
 export const LEGAL = {
   /** Muda quando os termos ou a política mudarem: todo mundo precisa aceitar de novo */
   version: '2026-12-01',
-  appName: 'Passada',
+  appName: 'Ritmia',
   /** Quem responde pelos dados (pessoa física ou empresa) — controlador, na LGPD */
   controller: '[SEU NOME OU RAZÃO SOCIAL]',
   /** E-mail para pedidos sobre dados pessoais (acesso, correção, exclusão) */

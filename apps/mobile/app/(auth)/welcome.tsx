@@ -35,7 +35,7 @@ export default function Welcome() {
         <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name="logo" size={20} color={c.accentInk} strokeWidth={2.4} />
         </View>
-        <Display size={18}>Passada</Display>
+        <Display size={18}>Ritmia</Display>
       </View>
 
       <View style={{ marginTop: 'auto', paddingHorizontal: 24, paddingBottom: insets.bottom + 24, gap: 22, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
