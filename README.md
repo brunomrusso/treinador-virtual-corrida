@@ -126,3 +126,14 @@ transação pela função `save_plan_state`, que também confere se o plano pert
 - Revisão das regras do motor por um treinador de corrida antes do lançamento.
 
 > O app não substitui orientação médica. As regras de lesão são conservadoras e sempre orientam procurar um profissional.
+
+## Mapa com fundo (Mapbox, opcional)
+
+No treino feito, o trajeto do Strava aparece desenhado. Com uma chave do Mapbox, o botão **Ver no mapa** mostra o
+percurso sobre o mapa (estilo escuro na rua; estilo Outdoors, com relevo e trilhas, no trail). Usa a API de imagens
+estáticas do Mapbox: 50 mil imagens/mês grátis (com cartão cadastrado; sem cartão, 5 mil), depois US$ 1 a cada mil.
+
+1. Crie a conta em mapbox.com e, em **Tokens**, crie um token público (`pk.…`) com **URL restrictions**:
+   `https://treinador-virtual-corrida.onrender.com` e `http://localhost:8081`.
+2. Coloque em `apps/mobile/.env` → `EXPO_PUBLIC_MAPBOX_TOKEN=pk.…` e no Render (Environment) com o mesmo nome.
+3. No Render, **Manual Deploy** para gerar o site com a chave. Sem a chave, nada muda.

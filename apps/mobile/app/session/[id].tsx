@@ -225,7 +225,7 @@ function DoneSummary({ s, profile }: { s: Session; profile: AthleteProfile }) {
       <T muted size={13}>{deltaText}{s.realDplus ? ` · ${s.realDplus} m de subida` : ''}{s.feeling ? ` · ${FEELING_LABEL[s.feeling].toLowerCase()}` : ''}{s.rpe ? ` · esforço ${s.rpe}/10` : ''}</T>
       {s.note ? <T size={13}>“{s.note}”</T> : null}
       {hrCheck(profile, s) ? <Notice tone="warn">{hrCheck(profile, s)!}</Notice> : null}
-      {s.activityIds?.length ? <RouteMap activityIds={s.activityIds} /> : null}
+      {s.activityIds?.length ? <RouteMap activityIds={s.activityIds} style={s.terrain === 'trail' ? 'outdoors' : 'dark'} /> : null}
       {s.activityIds?.length ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <Text accessibilityRole="link" onPress={() => Linking.openURL(stravaActivityUrl(s.activityIds![0]))} style={{ color: '#FC5200', fontFamily: f.semi, fontSize: 14, textDecorationLine: 'underline' }}>View on Strava</Text>

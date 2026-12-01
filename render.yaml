@@ -14,6 +14,9 @@ services:
       # Chave "publishable" do Supabase (Project Settings > API Keys). O Render pede o valor ao criar.
       - key: EXPO_PUBLIC_SUPABASE_ANON_KEY
         sync: false
+      # Chave pública do Mapbox (pk.…), opcional: liga o "Ver no mapa" no treino feito
+      - key: EXPO_PUBLIC_MAPBOX_TOKEN
+        sync: false
     routes:
       # App de página única: qualquer rota (/login, /session/...) abre o index.html
       - type: rewrite

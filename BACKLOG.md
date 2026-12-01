@@ -25,7 +25,7 @@ Prioridade de cima para baixo. Atualizado em 30/11/2026.
 ## P2 — Escala e custo
 - [x] Strava por webhooks: corridas guardadas no banco em tempo real; app só consulta o Strava se a última consulta tiver mais de 6 h
 - [x] Mapa do percurso (trajeto do Strava) no treino feito
-- [ ] Mapa com fundo de ruas (Mapbox/OpenStreetMap) — hoje só o desenho do trajeto
+- [x] Mapa com fundo (Mapbox, imagem estática sob demanda: escuro na rua, Outdoors no trail)
 - [x] Salvar só semanas/treinos alterados (`save_plan_delta`; cai no salvamento completo se a migration não estiver aplicada)
 - [ ] Rotina diária no servidor (Edge Function + cron): avaliar semana, sincronizar Strava, disparar notificações
 - [ ] Strava: pedir aprovação para mais de 10 atletas (análise sem prazo garantido)

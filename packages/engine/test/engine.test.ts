@@ -516,3 +516,19 @@ test('gravação: só manda o que mudou', () => {
   assert.ok(d2.p_events !== null);
   assert.equal(diffRows('p1', re, re).p_sessions.length, 0);
 });
+
+import { decodePolyline as dec, encodePolyline, simplifyRoute, staticMapUrl } from '../src/index.ts';
+
+test('mapa: codifica/decodifica trajeto, simplifica e monta URL do Mapbox dentro do limite', () => {
+  const poly = '_p~iF~ps|U_ulLnnqC_mqNvxq`@';
+  assert.equal(encodePolyline(dec(poly)), poly);
+  const long: [number, number][] = Array.from({ length: 5000 }, (_, i) => [-22.7 + Math.sin(i / 300) * 0.05, -45.6 + i * 0.00002]);
+  const s = simplifyRoute(long, 150);
+  assert.ok(s.length <= 150 && s.length > 10);
+  assert.deepEqual(s[0], long[0]); assert.deepEqual(s[s.length - 1], long[long.length - 1]);
+  const url = staticMapUrl({ routes: [long, long], token: 'pk.test', style: 'outdoors', width: 360, height: 190 })!;
+  assert.ok(url.startsWith('https://api.mapbox.com/styles/v1/mapbox/outdoors-v12/static/'));
+  assert.ok(url.length <= 8000 && /@2x\?padding=36&access_token=pk\.test$/.test(url));
+  assert.equal(staticMapUrl({ routes: [], token: 'pk.x', style: 'dark', width: 300, height: 200 }), null);
+  assert.equal(staticMapUrl({ routes: [long], token: '', style: 'dark', width: 300, height: 200 }), null);
+});
