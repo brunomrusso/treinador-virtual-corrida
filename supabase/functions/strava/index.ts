@@ -57,15 +57,21 @@ function splitsOf(a: Record<string, any>) {
   return { splits, laps };
 }
 
-/** Altimetria: até ~200 pontos [km, altitude], amostrados ao longo da distância. Sem altitude → []. */
-function profileOf(st: Record<string, any>): [number, number][] {
-  const alt: number[] = st?.altitude?.data ?? [], dist: number[] = st?.distance?.data ?? [];
-  const n = Math.min(alt.length, dist.length);
+/**
+ * Perfil da corrida: até ~250 pontos [km, altitude, FC, segundos], amostrados ao longo do percurso.
+ * Altitude ou FC podem ser null (esteira, corrida sem medir FC). Sem distância → [].
+ */
+function profileOf(st: Record<string, any>): [number, number | null, number | null, number][] {
+  const dist: number[] = st?.distance?.data ?? [];
+  const alt: number[] | undefined = st?.altitude?.data, hr: number[] | undefined = st?.heartrate?.data, time: number[] = st?.time?.data ?? [];
+  const n = dist.length;
   if (n < 2) return [];
-  const step = Math.max(1, Math.ceil(n / 200));
-  const out: [number, number][] = [];
-  for (let i = 0; i < n; i += step) out.push([Math.round(dist[i] / 10) / 100, Math.round(alt[i])]);
-  if (out[out.length - 1][0] !== Math.round(dist[n - 1] / 10) / 100) out.push([Math.round(dist[n - 1] / 10) / 100, Math.round(alt[n - 1])]);
+  const step = Math.max(1, Math.ceil(n / 250));
+  const pt = (i: number): [number, number | null, number | null, number] =>
+    [Math.round(dist[i] / 10) / 100, alt ? Math.round(alt[i]) : null, hr && hr[i] ? Math.round(hr[i]) : null, Math.round(time[i] ?? 0)];
+  const out: [number, number | null, number | null, number][] = [];
+  for (let i = 0; i < n; i += step) out.push(pt(i));
+  if ((n - 1) % step) out.push(pt(n - 1));
   return out;
 }
 
@@ -170,7 +176,9 @@ Deno.serve(async req => {
         const out = { splits: row.splits ?? [], laps: row.laps ?? [], profile: row.profile ?? [] };
         // Voltas gravadas antes de guardarmos as pausas (sem "mov"): busca de novo uma vez
         const oldLaps = Array.isArray(row.laps) && row.laps.length > 0 && row.laps[0]?.mov === undefined;
-        if (row.splits && row.profile && !oldLaps) return json(out);
+        // Perfis gravados antes da FC ([km, alt] sem tempo): busca de novo uma vez
+        const oldProfile = Array.isArray(row.profile) && row.profile.length > 0 && (row.profile[0]?.length ?? 0) < 4;
+        if (row.splits && row.profile && !oldLaps && !oldProfile) return json(out);
         const { data: conn } = await admin.from('strava_connections').select('*').eq('user_id', user.id).maybeSingle<Conn>();
         if (!conn) return json(out);
         const headers = { Authorization: `Bearer ${await freshToken(conn)}` };
@@ -180,8 +188,8 @@ Deno.serve(async req => {
           if (res.status === 429) return json({ error: 'O Strava pediu uma pausa. Tente daqui a alguns minutos.' }, 429);
           if (res.ok) Object.assign(patch, splitsOf(await res.json()));
         }
-        if (!row.profile) {
-          const res = await fetch(`https://www.strava.com/api/v3/activities/${id}/streams?keys=altitude,distance&key_by_type=true`, { headers });
+        if (!row.profile || oldProfile) {
+          const res = await fetch(`https://www.strava.com/api/v3/activities/${id}/streams?keys=altitude,distance,heartrate,time&key_by_type=true`, { headers });
           if (res.ok) patch.profile = profileOf(await res.json());
           else if (res.status === 404) patch.profile = []; // sem GPS/altitude (esteira): não busca de novo
         }

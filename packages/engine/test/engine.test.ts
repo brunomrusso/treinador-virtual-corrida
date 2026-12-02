@@ -610,3 +610,19 @@ test('voltas: pausa parada aparece, mas não conta como tiro nem no ritmo médio
   const sm = splitSummary(laps, 0.1)!;
   assert.ok(sm.avgPace < 7, 'os 90 s parado não deixam a média absurda');
 });
+
+import { hrStats, pointAt } from '../src/index.ts';
+
+test('FC da corrida: média por tempo, tempo em zona e cursor', () => {
+  // 10 pontos, 60 s cada; 5 em 140 bpm (Z2) e 5 em 170 bpm (Z4)
+  const p = Array.from({ length: 10 }, (_, i) => [i * 0.2, 700 + i, i < 5 ? 140 : 170, i * 60] as [number, number, number, number]);
+  const zones = [{ min: 0, max: 130 }, { min: 131, max: 150 }, { min: 151, max: 165 }, { min: 166, max: 178 }, { min: 179, max: 220 }];
+  const h = hrStats(p, zones)!;
+  assert.equal(h.min, 140); assert.equal(h.max, 170);
+  assert.ok(h.avg > 150 && h.avg < 160);
+  assert.equal(h.timeInZone![1], 300); assert.equal(h.timeInZone![3], 240, 'último ponto não tem intervalo depois dele');
+  assert.equal(hrStats(p.map(x => [x[0], x[1], null, x[3]] as any)), null, 'sem FC');
+  assert.equal(pointAt(p, 0.53), 3); assert.equal(pointAt(p, 5), 9); assert.equal(pointAt([], 1), -1);
+  // perfil antigo [km, alt] continua funcionando na altimetria
+  assert.equal(profileStats([[0, 700], [1, 710]] as any)!.gain, 10);
+});

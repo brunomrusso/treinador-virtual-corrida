@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 import {
-  addDays, whySession, hardPaceRange, DAY_LONG, DAY_SHORT, estimateMinutes, fmtDuration, fmtPace, freeDaysForMakeup, hrCheck, kmDelta, parseDate, parseTime, previewTest, stepZones, targetLabel, weekday,
+  addDays, whySession, hardPaceRange, hrZones, DAY_LONG, DAY_SHORT, estimateMinutes, fmtDuration, fmtPace, freeDaysForMakeup, hrCheck, kmDelta, parseDate, parseTime, previewTest, stepZones, targetLabel, weekday,
   type AthleteProfile, type Feeling, type Session,
 } from '@tvc/engine';
 import { ElevationProfile, IntensityChart } from '../../src/components/Charts';
@@ -243,7 +243,7 @@ function DoneSummary({ s, profile }: { s: Session; profile: AthleteProfile }) {
         </Card>
       ) : null}
       {strava ? <SplitsChart activityIds={s.activityIds!} preferLaps={s.type === 'quality'}
-        target={target} /> : null}
+        target={target} hrZones={hrZones(profile.zones)} /> : null}
       {strava ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 4 }}>
           <Text accessibilityRole="link" onPress={() => Linking.openURL(stravaActivityUrl(s.activityIds![0]))} style={{ color: '#FC5200', fontFamily: f.semi, fontSize: 14, textDecorationLine: 'underline' }}>View on Strava</Text>

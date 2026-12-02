@@ -39,19 +39,63 @@ export function splitSummary(list: Split[], minKm = 0.3): SplitSummary | null {
   };
 }
 
-/** Ponto do perfil de altimetria: [km, altitude em m]. */
-export type ProfilePoint = [number, number];
+/**
+ * Ponto do perfil da corrida: [km, altitude (m), FC (bpm), segundos desde o início].
+ * Altitude e FC podem faltar (esteira sem GPS, corrida sem cinta/relógio com FC). Perfis antigos têm só [km, altitude].
+ */
+export type ProfilePoint = [number, number | null, (number | null)?, number?];
 
 /** Altitude mínima/máxima e subida/descida acumuladas (com filtro de 2 m para não somar ruído do GPS). */
 export function profileStats(p: ProfilePoint[]) {
-  if (p.length < 2) return null;
-  let gain = 0, loss = 0, ref = p[0][1];
-  for (const [, a] of p) {
+  const pts = p.filter(x => x[1] != null) as [number, number, ...unknown[]][];
+  if (pts.length < 2) return null;
+  let gain = 0, loss = 0, ref = pts[0][1];
+  for (const [, a] of pts) {
     if (a - ref >= 2) { gain += a - ref; ref = a; }
     else if (ref - a >= 2) { loss += ref - a; ref = a; }
   }
-  const alts = p.map(x => x[1]);
+  const alts = pts.map(x => x[1]);
   return { min: Math.min(...alts), max: Math.max(...alts), gain: Math.round(gain), loss: Math.round(loss), km: p[p.length - 1][0] };
+}
+
+/** Limites das zonas de FC (bpm): [min, max] de Z1..Z5. */
+export type HrBounds = { min: number; max: number }[];
+
+/**
+ * FC da corrida: mínima, máxima, média ponderada pelo tempo e, com as zonas do atleta, segundos em cada zona.
+ * Sem o tempo de cada ponto (perfis antigos), pondera pela distância.
+ */
+export function hrStats(p: ProfilePoint[], zones?: HrBounds | null) {
+  const pts = p.filter(x => x[2] != null && (x[2] as number) > 0);
+  if (pts.length < 5) return null;
+  const w = (i: number) => {
+    const a = pts[i], b = pts[i + 1] ?? pts[i];
+    return a[3] != null && b[3] != null ? Math.max(0, (b[3] as number) - (a[3] as number)) : Math.max(0, b[0] - a[0]) * 360;
+  };
+  let tot = 0, sum = 0;
+  const inZone = [0, 0, 0, 0, 0];
+  pts.forEach((x, i) => {
+    const hr = x[2] as number, dt = w(i);
+    tot += dt; sum += hr * dt;
+    if (zones?.length === 5) {
+      let z = zones.findIndex(b => hr <= b.max);
+      if (z < 0) z = 4;
+      inZone[z] += dt;
+    }
+  });
+  const hrs = pts.map(x => x[2] as number);
+  return {
+    min: Math.min(...hrs), max: Math.max(...hrs), avg: tot ? Math.round(sum / tot) : Math.round(hrs.reduce((a, b) => a + b, 0) / hrs.length),
+    timeInZone: zones?.length === 5 ? inZone.map(Math.round) : null, totalSec: Math.round(tot),
+  };
+}
+
+/** Índice do ponto mais próximo de uma distância (km), para o cursor dos gráficos. */
+export function pointAt(p: ProfilePoint[], km: number): number {
+  if (!p.length) return -1;
+  let lo = 0, hi = p.length - 1;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (p[mid][0] < km) lo = mid + 1; else hi = mid; }
+  return lo > 0 && Math.abs(p[lo - 1][0] - km) < Math.abs(p[lo][0] - km) ? lo - 1 : lo;
 }
 
 export type LapStatus = 'ok' | 'fast' | 'slow';

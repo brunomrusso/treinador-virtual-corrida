@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
-import { fmtPace, isStop, lapsAreUseful, lapTargets, splitPace, splitSummary, type LapStatus, type Split } from '@tvc/engine';
+import { type HrBounds, type ProfilePoint, fmtPace, isStop, lapsAreUseful, lapTargets, splitPace, splitSummary, type LapStatus, type Split } from '@tvc/engine';
 import { stravaDetail, type ActivityDetail } from '../lib/strava';
-import { ElevationChart, hasElevation } from './ElevationChart';
+import { ElevationChart, hasElevation, hasHr, HrChart } from './ElevationChart';
 import { c, f } from '../theme';
 import { Card, Segmented } from './ui';
 
@@ -13,14 +13,18 @@ const fmtKm = (km: number) => (km >= 0.995 ? `${km.toFixed(Math.abs(km - Math.ro
  * Como foi cada km (e cada volta marcada no relógio): barra maior = mais rápido.
  * Verde-limão = mais rápido que a média, azul = na média, cinza = mais lento. Dados do Strava.
  */
-export function SplitsChart({ activityIds, preferLaps, target }: {
+export function SplitsChart({ activityIds, preferLaps, target, hrZones }: {
   activityIds: number[]; preferLaps?: boolean;
   /** faixa de ritmo da parte forte do treino, só quando o treino é guiado por ritmo (sem ela, nada de veredito) */
   target?: { fast: number; slow: number } | null;
+  /** zonas de FC do atleta (para as faixas e o tempo em zona) */
+  hrZones?: HrBounds | null;
 }) {
   const [data, setData] = useState<ActivityDetail | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [view, setView] = useState<'km' | 'laps'>('km');
+  const [cursorIdx, setCursorIdx] = useState<number | null>(null);
+  const cursor = { index: cursorIdx, onChange: setCursorIdx };
   const key = activityIds.join(',');
 
   useEffect(() => {
@@ -30,8 +34,12 @@ export function SplitsChart({ activityIds, preferLaps, target }: {
       .then(rs => {
         if (!alive) return;
         // várias atividades no mesmo treino: junta as parciais; a altimetria continua a distância da anterior
-        let off = 0;
-        const profile = rs.flatMap(r => { const p = r.profile.map(([km, a]) => [km + off, a] as [number, number]); off += r.profile.at(-1)?.[0] ?? 0; return p; });
+        let off = 0, toff = 0;
+        const profile = rs.flatMap(r => {
+          const p = r.profile.map(x => [x[0] + off, x[1] ?? null, x[2] ?? null, (x[3] ?? 0) + toff] as ProfilePoint);
+          off += r.profile.at(-1)?.[0] ?? 0; toff += r.profile.at(-1)?.[3] ?? 0;
+          return p;
+        });
         const d = { splits: rs.flatMap(r => r.splits), laps: rs.flatMap(r => r.laps), profile };
         setData(d);
         if (preferLaps && lapsAreUseful(d.laps)) setView('laps');
@@ -52,7 +60,10 @@ export function SplitsChart({ activityIds, preferLaps, target }: {
   const list = isLaps ? data.laps : data.splits;
   const minKm = isLaps ? 0.1 : 0.3; // nas voltas, tiros curtos contam como "mais rápido"
   const sm = splitSummary(list, minKm);
-  const elevation = hasElevation(data.profile) ? <Card><ElevationChart profile={data.profile} /></Card> : null;
+  const elevation = <>
+    {hasElevation(data.profile) ? <Card><ElevationChart profile={data.profile} cursor={cursor} /></Card> : null}
+    {hasHr(data.profile) ? <Card><HrChart profile={data.profile} zones={hrZones} cursor={cursor} /></Card> : null}
+  </>;
   if (!sm || list.length < 2) return data.splits.length || data.laps.length ? elevation
     : <Card><Text style={{ fontFamily: f.body, fontSize: 12, color: c.muted }}>Sem parciais para esta corrida (atividade sem GPS ou sem distância por km).</Text></Card>;
   // Nas voltas de um treino de qualidade: quais são os tiros e se ficaram no alvo

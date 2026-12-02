@@ -51,10 +51,12 @@ export function WeekStrip({ week, today }: { week: Week; today: string }) {
         if (s && st === 'pending') style = { borderWidth: 1, borderColor: '#3A4350', backgroundColor: c.raised };
         if (isToday && st !== 'done') { style = { borderWidth: 2, borderColor: c.accent }; content = <Text style={{ fontFamily: f.semi, fontSize: 12, color: c.ink }}>{day}</Text>; }
         return (
-          <View key={i} style={{ alignItems: 'center', gap: 6 }}>
+          <Pressable key={i} disabled={!s} onPress={() => s && router.push(`/session/${encodeURIComponent(s.id)}`)}
+            accessibilityRole={s ? 'button' : undefined} accessibilityLabel={`${day}: ${s ? `${s.title}, abrir treino` : 'descanso'}`}
+            hitSlop={4} style={({ pressed }) => ({ alignItems: 'center', gap: 6, opacity: pressed ? 0.6 : 1 })}>
             <Text style={{ fontFamily: isToday ? f.semi : f.body, fontSize: 11, color: isToday ? c.ink : c.muted }}>{l}</Text>
-            <View accessibilityLabel={`${day}: ${s ? s.title : 'descanso'}`} style={[{ width: 32, height: 32, borderRadius: 99, alignItems: 'center', justifyContent: 'center' }, style]}>{content}</View>
-          </View>
+            <View style={[{ width: 32, height: 32, borderRadius: 99, alignItems: 'center', justifyContent: 'center' }, style]}>{content}</View>
+          </Pressable>
         );
       })}
     </View>
