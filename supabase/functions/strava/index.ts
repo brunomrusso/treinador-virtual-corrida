@@ -157,6 +157,7 @@ Deno.serve(async req => {
               movingMin: Math.round((a.moving_time ?? 0) / 60),
               elevGain: Math.round(a.total_elevation_gain ?? 0),
               avgHr: a.has_heartrate && a.average_heartrate ? Math.round(a.average_heartrate) : null,
+              hasGps: !!(a.map?.summary_polyline), trainer: !!a.trainer,
             });
             if (RUN_TYPES.includes(a.sport_type ?? a.type)) rows.push(activityRow(a, user.id, conn.athlete_id));
           }

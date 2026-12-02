@@ -51,11 +51,11 @@ export const stravaActivityUrl = (id: number) => `https://www.strava.com/activit
 /** Corridas do Strava já guardadas no banco (chegam pelo webhook ou pela sincronização). Não consulta o Strava. */
 export async function loadStoredActivities(since: string): Promise<Activity[]> {
   const { data, error } = await supabase.from('strava_activities')
-    .select('id, name, sport_type, date, km, moving_min, elev_gain, avg_hr').gte('date', since).order('date');
+    .select('id, name, sport_type, date, km, moving_min, elev_gain, avg_hr, polyline').gte('date', since).order('date');
   if (error) throw error;
   return (data ?? []).map(r => ({
     id: Number(r.id), name: r.name ?? undefined, sportType: r.sport_type, date: r.date, km: Number(r.km),
-    movingMin: r.moving_min, elevGain: r.elev_gain ?? 0, avgHr: r.avg_hr ?? null,
+    movingMin: r.moving_min, elevGain: r.elev_gain ?? 0, avgHr: r.avg_hr ?? null, hasGps: !!r.polyline,
   }));
 }
 

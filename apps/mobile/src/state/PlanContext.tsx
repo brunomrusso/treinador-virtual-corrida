@@ -1,7 +1,7 @@
 import * as Crypto from 'expo-crypto';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  autoAdapt, createPlan, endInjury, matchActivities, moveSession, recordTest, removeRace as removeRaceFn, saveRace as saveRaceFn, registerInjury, setSessionStatus, setSessionTerrain, toISO, updateProfile,
+  autoAdapt, backfillTerrain, createPlan, endInjury, matchActivities, setRealTerrain as setRealTerrainFn, moveSession, recordTest, removeRace as removeRaceFn, saveRace as saveRaceFn, registerInjury, setSessionStatus, setSessionTerrain, toISO, updateProfile,
   type AthleteProfile, type DoneDetails, type PlanState, type Severity, type Terrain, type Race, type TestInput, type TestKind,
 } from '@tvc/engine';
 import { archiveActivePlan, loadActivePlan, PlanConflictError, recordInjury, savePlan } from '../lib/planRepo';
@@ -21,6 +21,8 @@ interface PlanValue {
   disconnectStrava: () => Promise<void>;
   move: (id: string, toDate: string) => Promise<string | null>;
   setTerrain: (id: string, terrain: Terrain) => Promise<void>;
+  /** Onde um treino já feito foi realizado de verdade (não mexe no plano) */
+  setRealTerrain: (id: string, terrain: Terrain) => Promise<void>;
   injury: (input: { severity: Severity; days: number; area?: string }) => Promise<void>;
   recovered: () => Promise<void>;
   changeProfile: (p: AthleteProfile, message?: string) => Promise<void>;
@@ -106,8 +108,8 @@ export function PlanProvider({ children }: { children: ReactNode }) {
         try { acts = await stravaSync(current.planStart); } catch (e) { if (!opts?.silent) throw e; } // em silêncio, fica com o que já está no banco
       }
       const latest = planRef.current ?? current;
-      const r = matchActivities(latest, acts, today);
-      if (r.matched.length) await commit(r.state, latest);
+      const r = matchActivities(backfillTerrain(latest, acts), acts, today);
+      if (r.state !== latest) await commit(r.state, latest);
       setStrava(await stravaStatus());
       if (!opts?.silent) notify('Strava sincronizado', r.matched.length ? `${r.matched.length} treino(s) marcado(s) como feito(s).` : 'Nenhuma corrida nova para marcar.');
       return r.matched.length;
@@ -150,6 +152,7 @@ export function PlanProvider({ children }: { children: ReactNode }) {
       return r.warning;
     },
     setTerrain: async (id, terrain) => { if (plan) await commit(setSessionTerrain(plan, id, terrain), plan); },
+    setRealTerrain: async (id, terrain) => { if (plan) await commit(setRealTerrainFn(plan, id, terrain), plan); },
     injury: async input => {
       if (!plan) return;
       const next = registerInjury(plan, today, input);

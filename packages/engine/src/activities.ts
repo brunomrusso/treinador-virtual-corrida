@@ -1,4 +1,4 @@
-import type { ISODate, PlanState, Session } from './types.ts';
+import type { ISODate, PlanState, Session, Terrain } from './types.ts';
 import { diffDays } from './dates.ts';
 import { setSessionStatus } from './plan.ts';
 
@@ -12,6 +12,24 @@ export interface Activity {
   movingMin: number;
   elevGain: number;       // m
   avgHr?: number | null;  // FC média (bpm), se o relógio mediu
+  hasGps?: boolean;       // tem trajeto (mapa)
+  trainer?: boolean;      // marcada como feita em aparelho (esteira)
+}
+
+/** Desnível por km a partir do qual uma corrida "comum" provavelmente foi em trilha ou morro. */
+export const TRAIL_GUESS_M_PER_KM = 25;
+
+/**
+ * Onde a corrida foi feita, pelas pistas do Strava:
+ * - "Trail Run" → trilha; corrida virtual, em aparelho ou sem GPS → esteira; corrida comum com GPS → rua.
+ * - Corrida comum com muito desnível (≥ 25 m/km): continua rua, mas com palpite "trilha" para o atleta confirmar.
+ */
+export function detectTerrain(acts: Activity[]): { terrain: Terrain; guess: Terrain | null } {
+  const km = acts.reduce((a, x) => a + x.km, 0);
+  if (acts.some(a => a.sportType === 'TrailRun')) return { terrain: 'trail', guess: null };
+  if (acts.every(a => a.sportType === 'VirtualRun' || a.trainer || a.hasGps === false)) return { terrain: 'treadmill', guess: null };
+  const mPerKm = km > 0 ? acts.reduce((a, x) => a + x.elevGain, 0) / km : 0;
+  return { terrain: 'road', guess: mPerKm >= TRAIL_GUESS_M_PER_KM ? 'trail' : null };
 }
 
 export const RUN_TYPES = ['Run', 'TrailRun', 'VirtualRun'];
@@ -48,8 +66,24 @@ export function matchActivities(st: PlanState, activities: Activity[], today: IS
       realDplus: Math.round(acts.reduce((x, a) => x + a.elevGain, 0)),
       realAvgHr: (() => { const w = acts.filter(a => a.avgHr); const t = w.reduce((x, a) => x + a.movingMin, 0); return t ? Math.round(w.reduce((x, a) => x + a.avgHr! * a.movingMin, 0) / t) : null; })(),
       source: 'strava', activityIds: acts.map(a => a.id),
+      ...(() => { const t = detectTerrain(acts); return { realTerrain: t.terrain, terrainGuess: t.guess }; })(),
     });
     matched.push({ sessionId: target.id, activityIds: acts.map(a => a.id) });
   }
   return { state, matched, unmatched };
+}
+
+/** Treinos ligados ao Strava antes da detecção de terreno: preenche onde foram feitos (uma vez). */
+export function backfillTerrain(st: PlanState, activities: Activity[]): PlanState {
+  const byId = new Map(activities.map(a => [a.id, a]));
+  let changed = false;
+  const weeks = st.weeks.map(w => ({ ...w, sessions: w.sessions.map(s => {
+    if (s.status !== 'done' || s.source !== 'strava' || s.realTerrain || !s.activityIds?.length) return s;
+    const acts = s.activityIds.map(id => byId.get(id)).filter((a): a is Activity => !!a);
+    if (acts.length !== s.activityIds.length) return s;
+    changed = true;
+    const t = detectTerrain(acts);
+    return { ...s, realTerrain: t.terrain, terrainGuess: t.guess };
+  }) }));
+  return changed ? { ...st, weeks } : st;
 }

@@ -93,6 +93,10 @@ export interface Session {
   note?: string | null;
   source?: 'manual' | 'strava' | null;
   realAvgHr?: number | null;
+  /** Onde o treino foi feito de verdade (detectado pelo Strava ou escolhido pelo atleta); não muda o plano */
+  realTerrain?: Terrain | null;
+  /** Palpite a confirmar (ex.: corrida comum com muito desnível → talvez trilha) */
+  terrainGuess?: Terrain | null;
   /** Treino que é um teste de avaliação (3 km, 5 km ou 30 min) */
   test?: TestKind | null;
   /** Prova do calendário (B/C) que este treino representa */

@@ -2,8 +2,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 import {
-  addDays, whySession, hardPaceRange, hrZones, DAY_LONG, DAY_SHORT, estimateMinutes, fmtDuration, fmtPace, freeDaysForMakeup, hrCheck, kmDelta, parseDate, parseTime, previewTest, stepZones, targetLabel, weekday,
-  type AthleteProfile, type Feeling, type Session,
+  addDays, whySession, hardPaceRange, hrZones, TERRAIN_LABEL, DAY_LONG, DAY_SHORT, estimateMinutes, fmtDuration, fmtPace, freeDaysForMakeup, hrCheck, kmDelta, parseDate, parseTime, previewTest, stepZones, targetLabel, weekday,
+  type AthleteProfile, type Feeling, type Session, type Terrain,
 } from '@tvc/engine';
 import { ElevationProfile, IntensityChart } from '../../src/components/Charts';
 import { statusOf } from '../../src/components/SessionRow';
@@ -12,7 +12,7 @@ import { RouteMap } from '../../src/components/RouteMap';
 import { SplitsChart } from '../../src/components/SplitsChart';
 import { PoweredByStrava } from '../../src/components/StravaBrand';
 import { Icon } from '../../src/components/Icon';
-import { Btn, Card, Choice, Display, Kicker, Field, FieldRow, IconBtn, Label, Notice, Row, Screen, Stat, StatGrid, T, Tag } from '../../src/components/ui';
+import { Btn, Card, Choice, Display, Kicker, Segmented, Field, FieldRow, IconBtn, Label, Notice, Row, Screen, Stat, StatGrid, T, Tag } from '../../src/components/ui';
 import { notify } from '../../src/lib/notify';
 import { stravaActivityUrl } from '../../src/lib/strava';
 import { usePlan } from '../../src/state/PlanContext';
@@ -211,11 +211,14 @@ const FEELING_LABEL: Record<Feeling, string> = { easy: 'Fácil demais', ok: 'Na 
 
 /** Resumo do que foi feito: planejado × feito, sensação, observação e link para o Strava. */
 function DoneSummary({ s, profile }: { s: Session; profile: AthleteProfile }) {
+  const { setRealTerrain } = usePlan();
   const delta = kmDelta(s);
   const deltaText = delta == null || Math.abs(delta) < 0.3 ? 'como planejado' : delta > 0 ? `${delta} km a mais` : `${Math.abs(delta)} km a menos`;
   const strava = !!s.activityIds?.length;
   // Veredito por ritmo só quando o treino é guiado por ritmo e no plano; em subida/trilha ou por esforço, só os números
-  const hilly = s.terrain === 'trail' || /subida|ladeira|descida|power hiking|morro/i.test(s.title);
+  const where = s.realTerrain ?? s.terrain ?? null;
+  const hilly = where === 'trail' || /subida|ladeira|descida|power hiking|morro/i.test(s.title);
+  const mPerKm = s.realKm && s.realDplus ? Math.round(Number(s.realDplus) / Number(s.realKm)) : 0;
   const byPace = (profile.zones?.guide ?? (profile.mode === 'trail' ? 'rpe' : 'pace')) === 'pace';
   const target = s.type === 'quality' && byPace && !hilly ? hardPaceRange(profile, s) : null;
   return (
@@ -234,12 +237,29 @@ function DoneSummary({ s, profile }: { s: Session; profile: AthleteProfile }) {
         <T muted size={13}>{deltaText}{s.realDplus ? ` · ${s.realDplus} m de subida` : ''}{s.feeling ? ` · ${FEELING_LABEL[s.feeling].toLowerCase()}` : ''}{s.rpe ? ` · esforço ${s.rpe}/10` : ''}</T>
         {s.note ? <T size={13}>“{s.note}”</T> : null}
         {hrCheck(profile, s) ? <Notice tone="warn">{hrCheck(profile, s)!}</Notice> : null}
+
+        {s.terrainGuess && s.terrainGuess !== where ? (
+          <Notice>
+            <T size={13} color="#C9D0D9">
+              Parece que foi em {TERRAIN_LABEL[s.terrainGuess].toLowerCase()}: {mPerKm} m de subida por km numa corrida registrada como comum no Strava.
+            </T>
+            <Row style={{ gap: 8 }}>
+              <Btn label={`Sim, foi ${TERRAIN_LABEL[s.terrainGuess].toLowerCase()}`} onPress={() => setRealTerrain(s.id, s.terrainGuess!)} style={{ flex: 1, minHeight: 42 }} />
+              <Btn label={where ? `Não, foi ${TERRAIN_LABEL[where].toLowerCase()}` : 'Não'} kind="secondary" onPress={() => setRealTerrain(s.id, (where ?? 'road') as Terrain)} style={{ flex: 1, minHeight: 42 }} />
+            </Row>
+          </Notice>
+        ) : null}
+        <View style={{ gap: 6 }}>
+          <T muted size={12}>Onde foi feito{s.source === 'strava' && !s.terrainGuess ? ' · detectado pelo Strava' : ''}</T>
+          <Segmented<Terrain> options={[['trail', 'Trilha'], ['treadmill', 'Esteira'], ['road', 'Rua']]}
+            value={(where ?? 'road') as Terrain} onChange={t => setRealTerrain(s.id, t)} />
+        </View>
       </Card>
 
       {strava ? (
         <Card>
           <Display size={15}>Percurso</Display>
-          <RouteMap activityIds={s.activityIds!} style={s.terrain === 'trail' ? 'outdoors' : 'dark'} />
+          <RouteMap activityIds={s.activityIds!} style={where === 'trail' ? 'outdoors' : 'dark'} />
         </Card>
       ) : null}
       {strava ? <SplitsChart activityIds={s.activityIds!} preferLaps={s.type === 'quality'}

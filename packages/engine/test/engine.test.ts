@@ -626,3 +626,30 @@ test('FC da corrida: média por tempo, tempo em zona e cursor', () => {
   // perfil antigo [km, alt] continua funcionando na altimetria
   assert.equal(profileStats([[0, 700], [1, 710]] as any)!.gain, 10);
 });
+
+import { detectTerrain, backfillTerrain, setRealTerrain, matchActivities as matchActs } from '../src/index.ts';
+
+test('terreno detectado pelo Strava: trilha, esteira, rua e palpite', () => {
+  const a = (o: Partial<import('../src/index.ts').Activity>) => ({ id: 1, date: TODAY, sportType: 'Run', km: 8, movingMin: 45, elevGain: 40, hasGps: true, ...o });
+  assert.deepEqual(detectTerrain([a({ sportType: 'TrailRun' })]), { terrain: 'trail', guess: null });
+  assert.deepEqual(detectTerrain([a({ sportType: 'VirtualRun' })]), { terrain: 'treadmill', guess: null });
+  assert.deepEqual(detectTerrain([a({ hasGps: false })]), { terrain: 'treadmill', guess: null });
+  assert.deepEqual(detectTerrain([a({ trainer: true })]), { terrain: 'treadmill', guess: null });
+  assert.deepEqual(detectTerrain([a({})]), { terrain: 'road', guess: null });
+  assert.deepEqual(detectTerrain([a({ elevGain: 300 })]), { terrain: 'road', guess: 'trail' }, '37 m/km numa corrida comum');
+
+  let st = createPlan(half, TODAY);
+  const s = all(st)[0];
+  const r = matchActs(st, [a({ id: 9, date: s.date, sportType: 'TrailRun' })], s.date);
+  const done = all(r.state).find(x => x.id === s.id)!;
+  assert.equal(done.realTerrain, 'trail');
+  // treino ligado antes da detecção: preenche depois
+  const old = { ...r.state, weeks: r.state.weeks.map(w => ({ ...w, sessions: w.sessions.map(x => (x.id === s.id ? { ...x, realTerrain: null } : x)) })) };
+  assert.equal(all(backfillTerrain(old, [a({ id: 9, sportType: 'TrailRun' })])).find(x => x.id === s.id)!.realTerrain, 'trail');
+  assert.equal(backfillTerrain(r.state, [a({ id: 9 })]), r.state, 'nada a preencher: mesmo objeto');
+  const fixed = setRealTerrain(r.state, s.id, 'road');
+  assert.equal(all(fixed).find(x => x.id === s.id)!.realTerrain, 'road');
+  // persistência
+  const rows = toRows('p', fixed);
+  assert.equal(rows.p_sessions.find(x => x.id === s.id)!.real_terrain, 'road');
+});

@@ -18,7 +18,7 @@ export function StatusMark({ status }: { status: string }) {
 export function SessionRow({ s, today, showDay = true }: { s: Session; today: string; showDay?: boolean }) {
   const st = statusOf(s, today);
   const isToday = s.date === today;
-  const detail = [`${s.km} km`, s.dplus ? `${s.dplus} m D+` : '', s.terrain ? TERRAIN_LABEL[s.terrain].toLowerCase() : '', s.moved ? 'remarcado' : '', st === 'missed' ? 'não registrado' : ''].filter(Boolean).join(' · ');
+  const detail = [`${s.km} km`, s.dplus ? `${s.dplus} m D+` : '', (s.status === 'done' && s.realTerrain) ? `feito na ${TERRAIN_LABEL[s.realTerrain].toLowerCase()}` : s.terrain ? TERRAIN_LABEL[s.terrain].toLowerCase() : '', s.moved ? 'remarcado' : '', st === 'missed' ? 'não registrado' : ''].filter(Boolean).join(' · ');
   return (
     <Pressable accessibilityRole="button" onPress={() => router.push(`/session/${encodeURIComponent(s.id)}`)}
       style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, opacity: pressed ? 0.7 : 1 })}>

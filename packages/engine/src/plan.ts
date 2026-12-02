@@ -113,16 +113,22 @@ export function moveSession(st: PlanState, id: string, toDate: ISODate): MoveRes
   return { state: { ...st, weeks }, warning };
 }
 
-export interface DoneDetails { realKm?: number | null; rpe?: number | null; realMin?: number | null; realDplus?: number | null; realAvgHr?: number | null; feeling?: Feeling | null; note?: string | null; source?: 'manual' | 'strava'; activityIds?: number[] | null }
+export interface DoneDetails { realKm?: number | null; rpe?: number | null; realMin?: number | null; realDplus?: number | null; realAvgHr?: number | null; feeling?: Feeling | null; note?: string | null; source?: 'manual' | 'strava'; activityIds?: number[] | null; realTerrain?: Terrain | null; terrainGuess?: Terrain | null }
 
 /** Marca o status de um treino. Ao marcar como feito, guarda o que foi realizado; ao desfazer, limpa. */
 export function setSessionStatus(st: PlanState, id: string, status: 'pending' | 'done' | 'skipped', extra: DoneDetails = {}): PlanState {
   return { ...st, weeks: st.weeks.map(w => ({ ...w, sessions: w.sessions.map(s => {
     if (s.id !== id) return s;
-    if (status !== 'done') return { ...s, status, realKm: null, rpe: null, realMin: null, realDplus: null, realAvgHr: null, feeling: null, note: null, source: null, activityIds: null };
+    if (status !== 'done') return { ...s, status, realKm: null, rpe: null, realMin: null, realDplus: null, realAvgHr: null, feeling: null, note: null, source: null, activityIds: null, realTerrain: null, terrainGuess: null };
     return { ...s, status, realKm: extra.realKm ?? s.km, rpe: extra.rpe ?? null, realMin: extra.realMin ?? null, realDplus: extra.realDplus ?? null, realAvgHr: extra.realAvgHr ?? s.realAvgHr ?? null,
-      feeling: extra.feeling ?? null, note: extra.note ?? null, source: extra.source ?? 'manual', activityIds: extra.activityIds ?? null };
+      feeling: extra.feeling ?? null, note: extra.note ?? null, source: extra.source ?? 'manual', activityIds: extra.activityIds ?? null,
+      realTerrain: extra.realTerrain ?? s.terrain ?? null, terrainGuess: extra.terrainGuess ?? null };
   }) })) };
+}
+
+/** Onde um treino já feito foi realizado de verdade (confirma ou corrige o palpite). Não mexe no plano. */
+export function setRealTerrain(st: PlanState, id: string, terrain: Terrain): PlanState {
+  return { ...st, weeks: st.weeks.map(w => ({ ...w, sessions: w.sessions.map(s => (s.id === id ? { ...s, realTerrain: terrain, terrainGuess: null } : s)) })) };
 }
 
 /** Diferença entre o feito e o planejado, em km (positivo = fez a mais). */
