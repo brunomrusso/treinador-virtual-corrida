@@ -47,14 +47,14 @@ export function NotificationsCard() {
           <Btn label={busy ? 'Aguarde…' : on ? 'Desativar neste aparelho' : 'Ativar notificações'} kind={on ? 'secondary' : 'primary'} disabled={busy || on === null} onPress={toggle} style={{ minHeight: 44 }} />
           {on && prefs ? (
             <View style={{ gap: 12 }}>
-              <Toggle label="Lembrete no dia de treino" value={prefs.daily} onChange={v => change({ daily: v })} />
+              <ToggleRow label="Lembrete no dia de treino" hint="Só em dia de treino, se ainda não estiver feito." value={prefs.daily} onChange={v => change({ daily: v })} />
               {prefs.daily ? (
                 <View>
                   <Label>Horário do lembrete</Label>
                   <Choice<number> options={HOURS.map(h => [h, `${h}h`] as [number, string])} value={prefs.hour} onChange={v => change({ hour: v })} columns={4} />
                 </View>
               ) : null}
-              <Toggle label="Resumo da semana (domingo, 19h)" value={prefs.weekly} onChange={v => change({ weekly: v })} />
+              <ToggleRow label="Resumo da semana" hint="Domingo, às 19h: treinos e km da semana que começa." value={prefs.weekly} onChange={v => change({ weekly: v })} />
               <Btn label="Enviar notificação de teste" kind="ghost" onPress={async () => {
                 try { const r = await sendTestPush(); if (!r.sent) notify('Notificações', 'Nenhum aparelho recebeu. Desative e ative de novo.'); }
                 catch (e: any) { notify('Notificações', e?.message ?? 'Falhou'); }
@@ -65,5 +65,18 @@ export function NotificationsCard() {
       )}
       <T size={11} color={c.faint}>O horário segue o fuso deste aparelho.</T>
     </Card>
+  );
+}
+
+/** Texto à esquerda e a chave à direita, na mesma linha. */
+function ToggleRow({ label, hint, value, onChange }: { label: string; hint?: string; value: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <T size={14} weight="medium">{label}</T>
+        {hint ? <T muted size={12}>{hint}</T> : null}
+      </View>
+      <Toggle label={label} value={value} onChange={onChange} />
+    </View>
   );
 }
