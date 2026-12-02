@@ -14,7 +14,11 @@ const opened = new Set<string>();
  * "Ver no mapa" troca por uma imagem do Mapbox com ruas (estilo escuro) ou relevo e trilhas (estilo Outdoors, no trail).
  * Esteira e atividades sem GPS não têm trajeto, então nada aparece.
  */
-export function RouteMap({ activityIds, height = 190, style = 'dark' }: { activityIds: number[]; height?: number; style?: MapStyle }) {
+export function RouteMap({ activityIds, height = 190, style = 'dark', onOpenLive }: {
+  activityIds: number[]; height?: number; style?: MapStyle;
+  /** se houver mapa interativo, "Ver no mapa" abre ele em vez da imagem estática */
+  onOpenLive?: () => void;
+}) {
   const [routes, setRoutes] = useState<[number, number][][] | null>(null);
   const [w, setW] = useState(0);
   const key = activityIds.join(',');
@@ -56,7 +60,7 @@ export function RouteMap({ activityIds, height = 190, style = 'dark' }: { activi
           </Svg>
         ) : null}
         {MAPBOX_TOKEN && !useMap && mapState !== 'error' ? (
-          <Pressable accessibilityRole="button" onPress={() => { opened.add(key); setMapState('loading'); setShowMap(true); }}
+          <Pressable accessibilityRole="button" onPress={() => { if (onOpenLive) return onOpenLive(); opened.add(key); setMapState('loading'); setShowMap(true); }}
             style={({ pressed }) => ({ position: 'absolute', right: 10, bottom: 10, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 99,
               backgroundColor: pressed ? c.raised : c.surface, borderWidth: 1, borderColor: c.line })}>
             <Text style={{ fontFamily: f.semi, fontSize: 12, color: c.ink }}>Ver no mapa</Text>

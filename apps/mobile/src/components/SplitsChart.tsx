@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
-import { type HrBounds, type ProfilePoint, fmtPace, isStop, lapsAreUseful, lapTargets, splitPace, splitSummary, type LapStatus, type Split } from '@tvc/engine';
-import { stravaDetail, type ActivityDetail } from '../lib/strava';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { type HrBounds, fmtPace, isStop, lapsAreUseful, lapTargets, splitPace, splitRanges, splitSummary, type LapStatus, type Split } from '@tvc/engine';
+import { useActivityDetail } from '../lib/strava';
+import type { Selection } from './LiveMap';
 import { ElevationChart, hasElevation, hasHr, HrChart } from './ElevationChart';
 import { c, f } from '../theme';
 import { Card, Segmented } from './ui';
@@ -13,41 +14,26 @@ const fmtKm = (km: number) => (km >= 0.995 ? `${km.toFixed(Math.abs(km - Math.ro
  * Como foi cada km (e cada volta marcada no relógio): barra maior = mais rápido.
  * Verde-limão = mais rápido que a média, azul = na média, cinza = mais lento. Dados do Strava.
  */
-export function SplitsChart({ activityIds, preferLaps, target, hrZones }: {
+export function SplitsChart({ activityIds, preferLaps, target, hrZones, sharedCursor, selection, onSelect }: {
   activityIds: number[]; preferLaps?: boolean;
   /** faixa de ritmo da parte forte do treino, só quando o treino é guiado por ritmo (sem ela, nada de veredito) */
   target?: { fast: number; slow: number } | null;
   /** zonas de FC do atleta (para as faixas e o tempo em zona) */
   hrZones?: HrBounds | null;
+  /** cursor compartilhado com o mapa (índice do ponto do perfil) */
+  sharedCursor?: { index: number | null; onChange: (i: number | null) => void };
+  /** trecho em destaque no mapa: tocar numa parcial/volta seleciona (de novo, desmarca) */
+  selection?: Selection | null; onSelect?: (s: Selection | null) => void;
 }) {
-  const [data, setData] = useState<ActivityDetail | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
+  const { data, error: failed } = useActivityDetail(activityIds);
   const [view, setView] = useState<'km' | 'laps'>('km');
-  const [cursorIdx, setCursorIdx] = useState<number | null>(null);
-  const cursor = { index: cursorIdx, onChange: setCursorIdx };
-  const key = activityIds.join(',');
-
+  const [ownCursor, setOwnCursor] = useState<number | null>(null);
+  const cursor = sharedCursor ?? { index: ownCursor, onChange: setOwnCursor };
+  // treino de qualidade com voltas marcadas: abre direto nas voltas
+  const opened = useRef(false);
   useEffect(() => {
-    let alive = true;
-    setData(null); setFailed(null);
-    Promise.all(activityIds.map(stravaDetail))
-      .then(rs => {
-        if (!alive) return;
-        // várias atividades no mesmo treino: junta as parciais; a altimetria continua a distância da anterior
-        let off = 0, toff = 0;
-        const profile = rs.flatMap(r => {
-          const p = r.profile.map(x => [x[0] + off, x[1] ?? null, x[2] ?? null, (x[3] ?? 0) + toff] as ProfilePoint);
-          off += r.profile.at(-1)?.[0] ?? 0; toff += r.profile.at(-1)?.[3] ?? 0;
-          return p;
-        });
-        const d = { splits: rs.flatMap(r => r.splits), laps: rs.flatMap(r => r.laps), profile };
-        setData(d);
-        if (preferLaps && lapsAreUseful(d.laps)) setView('laps');
-      })
-      .catch((e: any) => alive && setFailed(e?.message || 'erro desconhecido'));
-    return () => { alive = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+    if (data && !opened.current) { opened.current = true; if (preferLaps && lapsAreUseful(data.laps)) setView('laps'); }
+  }, [data, preferLaps]);
 
   if (failed) return (
     <Card><Text style={{ fontFamily: f.body, fontSize: 12, color: c.muted }}>
@@ -88,6 +74,8 @@ export function SplitsChart({ activityIds, preferLaps, target, hrZones }: {
     return d < -0.02 ? c.accent : d > 0.03 ? '#4A525E' : c.easy;
   };
   const labelW = isLaps ? 78 : 44;
+  const ranges = splitRanges(list);
+  const isSel = (i: number) => !!selection && Math.abs(selection.from - ranges[i].from) < 0.001 && Math.abs(selection.to - ranges[i].to) < 0.001;
 
   return (
     <>
@@ -97,7 +85,8 @@ export function SplitsChart({ activityIds, preferLaps, target, hrZones }: {
         <Text style={{ fontFamily: f.semi, fontSize: 15, color: c.ink }}>{isLaps ? 'Voltas' : 'Parciais por km'}</Text>
         <Text style={{ fontFamily: f.body, fontSize: 12, color: c.muted }}>média {fmtPace(sm.avgPace)}/km{sm.avgHr ? ` · ${sm.avgHr} bpm` : ''}</Text>
       </View>
-      {hasLaps ? <Segmented options={[['km', 'Por km'], ['laps', `Voltas (${data.laps.length})`]]} value={view} onChange={setView} /> : null}
+      {hasLaps ? <Segmented options={[['km', 'Por km'], ['laps', `Voltas (${data.laps.length})`]]} value={view} onChange={v => { setView(v); onSelect?.(null); }} /> : null}
+      {onSelect ? <Text style={{ fontFamily: f.body, fontSize: 11, color: c.faint }}>Toque numa {isLaps ? 'volta' : 'parcial'} para ver o trecho no mapa.</Text> : null}
       {lt ? (
         <View style={{ gap: 2 }}>
           {judged ? <>
@@ -142,8 +131,12 @@ export function SplitsChart({ activityIds, preferLaps, target, hrZones }: {
           </View>
         );
         return (
-          <View key={i} accessible accessibilityLabel={`${isLaps ? 'Volta' : 'Quilômetro'} ${i + 1}: ${fmtPace(splitPace(s))} por km${s.hr ? `, ${s.hr} bpm` : ''}`}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 22 }}>
+          <Pressable key={i} disabled={!onSelect}
+            onPress={() => { const r = ranges[i]; onSelect?.(isSel(i) ? null : { from: r.from, to: r.to, label: isLaps ? `volta ${i + 1}` : `km ${i + 1}` }); }}
+            accessibilityRole={onSelect ? 'button' : undefined}
+            accessibilityLabel={`${isLaps ? 'Volta' : 'Quilômetro'} ${i + 1}: ${fmtPace(splitPace(s))} por km${s.hr ? `, ${s.hr} bpm` : ''}${onSelect ? '. Toque para destacar no mapa' : ''}`}
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 26, marginHorizontal: -6, paddingHorizontal: 6, borderRadius: 8,
+              backgroundColor: isSel(i) ? c.raised : pressed ? c.surface2 : 'transparent', borderWidth: 1, borderColor: isSel(i) ? '#3A4350' : 'transparent' })}>
             <Text numberOfLines={1} style={{ width: labelW, fontFamily: f.body, fontSize: 12, color: c.muted }}>{label}</Text>
             <Text style={{ width: 40, fontFamily: best ? f.semi : f.medium, fontSize: 13, color: best ? c.accent : c.ink }}>{fmtPace(splitPace(s))}</Text>
             <View style={{ flex: 1, height: 12, justifyContent: 'center' }}>
@@ -152,7 +145,7 @@ export function SplitsChart({ activityIds, preferLaps, target, hrZones }: {
             {showHr ? <Text style={{ width: 32, textAlign: 'right', fontFamily: f.body, fontSize: 12, color: c.muted }}>{s.hr ?? '—'}</Text> : null}
             {showElev ? <Text style={{ width: 40, textAlign: 'right', fontFamily: f.body, fontSize: 12, color: s.elev > 0 ? c.ink : c.muted }}>{s.elev > 0 ? `+${s.elev}` : s.elev}</Text> : null}
             {judged && lt ? <Text style={{ width: 42, textAlign: 'right', fontFamily: f.semi, fontSize: 12, color: lt.status[i] ? STATUS[lt.status[i]!].color : c.faint }}>{lt.status[i] ? STATUS[lt.status[i]!].text : '—'}</Text> : null}
-          </View>
+          </Pressable>
         );
       })}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingTop: 2 }}>

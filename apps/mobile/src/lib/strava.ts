@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import type { Activity, ProfilePoint, Split } from '@tvc/engine';
 import { Platform } from 'react-native';
 import { supabase } from './supabase';
@@ -29,6 +30,42 @@ export function stravaDetail(id: number) {
   }
   return detailCache.get(id)!;
 }
+/** Detalhe de um treino com uma ou mais atividades: parciais e voltas somadas; perfil emendado (km e tempo continuam). */
+const combinedCache = new Map<string, Promise<ActivityDetail>>();
+export function loadActivityDetail(ids: number[]): Promise<ActivityDetail> {
+  const key = ids.join(',');
+  if (!combinedCache.has(key)) {
+    const p = Promise.all(ids.map(stravaDetail)).then(rs => {
+      let off = 0, toff = 0;
+      const profile = rs.flatMap(r => {
+        const pts = r.profile.map(x => [x[0] + off, x[1] ?? null, x[2] ?? null, (x[3] ?? 0) + toff, x[4] ?? null, x[5] ?? null] as ProfilePoint);
+        off += r.profile.at(-1)?.[0] ?? 0; toff += r.profile.at(-1)?.[3] ?? 0;
+        return pts;
+      });
+      return { splits: rs.flatMap(r => r.splits), laps: rs.flatMap(r => r.laps), profile };
+    });
+    p.catch(() => combinedCache.delete(key));
+    combinedCache.set(key, p);
+  }
+  return combinedCache.get(key)!;
+}
+
+/** Hook: detalhe do treino (carregando → dados ou erro). Mapa e gráficos usam a mesma busca. */
+export function useActivityDetail(ids: number[] | null | undefined) {
+  const key = ids?.join(',') ?? '';
+  const [state, setState] = useState<{ data: ActivityDetail | null; error: string | null }>({ data: null, error: null });
+  useEffect(() => {
+    if (!key) return;
+    let alive = true;
+    setState({ data: null, error: null });
+    loadActivityDetail(key.split(',').map(Number))
+      .then(d => alive && setState({ data: d, error: null }))
+      .catch((e: any) => alive && setState({ data: null, error: e?.message || 'erro desconhecido' }));
+    return () => { alive = false; };
+  }, [key]);
+  return state;
+}
+
 export const stravaDisconnect = () => call<{ ok: boolean }>({ action: 'disconnect' });
 
 const STATE_KEY = 'tvc_strava_state';

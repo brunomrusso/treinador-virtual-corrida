@@ -653,3 +653,15 @@ test('terreno detectado pelo Strava: trilha, esteira, rua e palpite', () => {
   const rows = toRows('p', fixed);
   assert.equal(rows.p_sessions.find(x => x.id === s.id)!.real_terrain, 'road');
 });
+
+import { paceSeries, percentile, splitRanges } from '../src/index.ts';
+
+test('mapa: ritmo por ponto, percentis e trechos das voltas', () => {
+  // 1 ponto a cada 50 m, 15 s cada → 5:00/km
+  const p = Array.from({ length: 40 }, (_, i) => [i * 0.05, 700, 150, i * 15, -23, -46] as any);
+  const ps = paceSeries(p);
+  assert.ok(ps.every(x => x != null && Math.abs(x - 5) < 0.01));
+  assert.equal(paceSeries([[0, 1, null, 0], [0.01, 1, null, 100]] as any)[0], null, 'trecho curto/parado');
+  assert.equal(percentile([3, null, 1, 2], 0), 1); assert.equal(percentile([3, 1, 2], 1), 3); assert.equal(percentile([], 0.5), null);
+  assert.deepEqual(splitRanges([{ km: 1, sec: 300, elev: 0, hr: null }, { km: 0.5, sec: 150, elev: 0, hr: null }]), [{ from: 0, to: 1 }, { from: 1, to: 1.5 }]);
+});

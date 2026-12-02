@@ -40,10 +40,41 @@ export function splitSummary(list: Split[], minKm = 0.3): SplitSummary | null {
 }
 
 /**
- * Ponto do perfil da corrida: [km, altitude (m), FC (bpm), segundos desde o início].
- * Altitude e FC podem faltar (esteira sem GPS, corrida sem cinta/relógio com FC). Perfis antigos têm só [km, altitude].
+ * Ponto do perfil da corrida: [km, altitude (m), FC (bpm), segundos desde o início, latitude, longitude].
+ * Altitude, FC e posição podem faltar (esteira sem GPS, corrida sem medir FC). Perfis antigos têm menos campos.
  */
-export type ProfilePoint = [number, number | null, (number | null)?, number?];
+export type ProfilePoint = [number, number | null, (number | null)?, number?, (number | null)?, (number | null)?];
+
+/**
+ * Ritmo (min/km) em cada ponto, suavizado numa janela de ~200 m para o GPS não fazer a linha piscar.
+ * null quando não há tempo ou o trecho está parado.
+ */
+export function paceSeries(p: ProfilePoint[], windowKm = 0.2): (number | null)[] {
+  return p.map((pt, i) => {
+    let a = i, b = i;
+    while ((p[b][0] - p[a][0]) < windowKm && (a > 0 || b < p.length - 1)) {
+      if (a > 0) a--;
+      if (b < p.length - 1 && p[b][0] - p[a][0] < windowKm) b++;
+    }
+    const dk = p[b][0] - p[a][0], dt = (p[b][3] ?? NaN) - (p[a][3] ?? NaN);
+    if (!(dk > 0.02) || !(dt > 0)) return null;
+    const pace = dt / 60 / dk;
+    return pace > 30 ? null : pace; // mais lento que 30 min/km: parado
+  });
+}
+
+/** Valor no percentil q (0–1) de uma lista, ignorando null. */
+export function percentile(xs: (number | null)[], q: number): number | null {
+  const v = xs.filter((x): x is number => x != null).sort((a, b) => a - b);
+  if (!v.length) return null;
+  return v[Math.min(v.length - 1, Math.max(0, Math.round(q * (v.length - 1))))];
+}
+
+/** Intervalo em km de cada parcial/volta (acumulado), para destacar o trecho no mapa. */
+export function splitRanges(list: Split[]): { from: number; to: number }[] {
+  let acc = 0;
+  return list.map(s => { const r = { from: acc, to: acc + s.km }; acc += s.km; return r; });
+}
 
 /** Altitude mínima/máxima e subida/descida acumuladas (com filtro de 2 m para não somar ruído do GPS). */
 export function profileStats(p: ProfilePoint[]) {

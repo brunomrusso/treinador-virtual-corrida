@@ -58,18 +58,21 @@ function splitsOf(a: Record<string, any>) {
 }
 
 /**
- * Perfil da corrida: até ~250 pontos [km, altitude, FC, segundos], amostrados ao longo do percurso.
- * Altitude ou FC podem ser null (esteira, corrida sem medir FC). Sem distância → [].
+ * Perfil da corrida: até ~500 pontos [km, altitude, FC, segundos, lat, lng], amostrados ao longo do percurso.
+ * Altitude, FC ou posição podem ser null (esteira, corrida sem medir FC). Sem distância → [].
  */
-function profileOf(st: Record<string, any>): [number, number | null, number | null, number][] {
+type Pt = [number, number | null, number | null, number, number | null, number | null];
+function profileOf(st: Record<string, any>): Pt[] {
   const dist: number[] = st?.distance?.data ?? [];
-  const alt: number[] | undefined = st?.altitude?.data, hr: number[] | undefined = st?.heartrate?.data, time: number[] = st?.time?.data ?? [];
+  const alt: number[] | undefined = st?.altitude?.data, hr: number[] | undefined = st?.heartrate?.data;
+  const time: number[] = st?.time?.data ?? [], ll: [number, number][] | undefined = st?.latlng?.data;
   const n = dist.length;
   if (n < 2) return [];
-  const step = Math.max(1, Math.ceil(n / 250));
-  const pt = (i: number): [number, number | null, number | null, number] =>
-    [Math.round(dist[i] / 10) / 100, alt ? Math.round(alt[i]) : null, hr && hr[i] ? Math.round(hr[i]) : null, Math.round(time[i] ?? 0)];
-  const out: [number, number | null, number | null, number][] = [];
+  const step = Math.max(1, Math.ceil(n / 500));
+  const r5 = (v: number) => Math.round(v * 1e5) / 1e5;
+  const pt = (i: number): Pt => [Math.round(dist[i] / 10) / 100, alt ? Math.round(alt[i]) : null, hr && hr[i] ? Math.round(hr[i]) : null,
+    Math.round(time[i] ?? 0), ll?.[i] ? r5(ll[i][0]) : null, ll?.[i] ? r5(ll[i][1]) : null];
+  const out: Pt[] = [];
   for (let i = 0; i < n; i += step) out.push(pt(i));
   if ((n - 1) % step) out.push(pt(n - 1));
   return out;
@@ -177,8 +180,8 @@ Deno.serve(async req => {
         const out = { splits: row.splits ?? [], laps: row.laps ?? [], profile: row.profile ?? [] };
         // Voltas gravadas antes de guardarmos as pausas (sem "mov"): busca de novo uma vez
         const oldLaps = Array.isArray(row.laps) && row.laps.length > 0 && row.laps[0]?.mov === undefined;
-        // Perfis gravados antes da FC ([km, alt] sem tempo): busca de novo uma vez
-        const oldProfile = Array.isArray(row.profile) && row.profile.length > 0 && (row.profile[0]?.length ?? 0) < 4;
+        // Perfis gravados antes da FC e das coordenadas (menos de 6 campos): busca de novo uma vez
+        const oldProfile = Array.isArray(row.profile) && row.profile.length > 0 && (row.profile[0]?.length ?? 0) < 6;
         if (row.splits && row.profile && !oldLaps && !oldProfile) return json(out);
         const { data: conn } = await admin.from('strava_connections').select('*').eq('user_id', user.id).maybeSingle<Conn>();
         if (!conn) return json(out);
@@ -190,7 +193,7 @@ Deno.serve(async req => {
           if (res.ok) Object.assign(patch, splitsOf(await res.json()));
         }
         if (!row.profile || oldProfile) {
-          const res = await fetch(`https://www.strava.com/api/v3/activities/${id}/streams?keys=altitude,distance,heartrate,time&key_by_type=true`, { headers });
+          const res = await fetch(`https://www.strava.com/api/v3/activities/${id}/streams?keys=altitude,distance,heartrate,time,latlng&key_by_type=true`, { headers });
           if (res.ok) patch.profile = profileOf(await res.json());
           else if (res.status === 404) patch.profile = []; // sem GPS/altitude (esteira): não busca de novo
         }
