@@ -1,0 +1,69 @@
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
+import { disablePush, enablePush, isSubscribed, loadPrefs, pushSupport, savePrefs, sendTestPush, type NotifPrefs } from '../lib/push';
+import { notify } from '../lib/notify';
+import { c } from '../theme';
+import { Btn, Card, Choice, Label, T, Toggle } from './ui';
+
+const HOURS = [5, 6, 7, 8, 12, 18, 20];
+
+/** Perfil → Notificações: ativar neste aparelho, horário do lembrete e o que receber. */
+export function NotificationsCard() {
+  const support = pushSupport();
+  const [on, setOn] = useState<boolean | null>(null);
+  const [prefs, setPrefs] = useState<NotifPrefs | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    Promise.all([isSubscribed().catch(() => false), loadPrefs().catch(() => null)]).then(([s, p]) => { if (alive) { setOn(s); setPrefs(p); } });
+    return () => { alive = false; };
+  }, []);
+
+  if (support === 'unsupported') return null;
+
+  const change = async (p: Partial<NotifPrefs>) => {
+    const next = { ...(prefs ?? { daily: true, weekly: true, hour: 7, tz: 'America/Sao_Paulo' }), ...p };
+    setPrefs(next);
+    try { await savePrefs(p); } catch (e: any) { notify('Notificações', e?.message ?? 'Não foi possível salvar'); }
+  };
+  const toggle = async () => {
+    setBusy(true);
+    try {
+      if (on) { await disablePush(); setOn(false); }
+      else { await enablePush(); setOn(true); setPrefs(await loadPrefs()); }
+    } catch (e: any) { notify('Notificações', e?.message ?? 'Não foi possível ativar'); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <Card>
+      <T weight="semi">Notificações</T>
+      {support === 'ios-install' ? (
+        <T muted size={13}>No iPhone, as notificações funcionam com o Runquivo instalado: no Safari, toque em Compartilhar → Adicionar à Tela de Início e abra o app pelo ícone.</T>
+      ) : (
+        <>
+          <T muted size={13}>{on ? 'Ativadas neste aparelho.' : 'Receba o lembrete do treino do dia e o resumo da semana.'}</T>
+          <Btn label={busy ? 'Aguarde…' : on ? 'Desativar neste aparelho' : 'Ativar notificações'} kind={on ? 'secondary' : 'primary'} disabled={busy || on === null} onPress={toggle} style={{ minHeight: 44 }} />
+          {on && prefs ? (
+            <View style={{ gap: 12 }}>
+              <Toggle label="Lembrete no dia de treino" value={prefs.daily} onChange={v => change({ daily: v })} />
+              {prefs.daily ? (
+                <View>
+                  <Label>Horário do lembrete</Label>
+                  <Choice<number> options={HOURS.map(h => [h, `${h}h`] as [number, string])} value={prefs.hour} onChange={v => change({ hour: v })} columns={4} />
+                </View>
+              ) : null}
+              <Toggle label="Resumo da semana (domingo, 19h)" value={prefs.weekly} onChange={v => change({ weekly: v })} />
+              <Btn label="Enviar notificação de teste" kind="ghost" onPress={async () => {
+                try { const r = await sendTestPush(); if (!r.sent) notify('Notificações', 'Nenhum aparelho recebeu. Desative e ative de novo.'); }
+                catch (e: any) { notify('Notificações', e?.message ?? 'Falhou'); }
+              }} />
+            </View>
+          ) : null}
+        </>
+      )}
+      <T size={11} color={c.faint}>O horário segue o fuso deste aparelho.</T>
+    </Card>
+  );
+}

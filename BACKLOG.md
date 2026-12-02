@@ -34,7 +34,7 @@ Prioridade de cima para baixo. Atualizado em 01/12/2026.
 ## P3 — Funcionalidades que vendem e retêm
 - [ ] Mostrar resumo do plano antes de pedir cadastro (conversão) + período grátis e assinatura (paywall)
 - [x] App instalável pela web (PWA: Android e iPhone, sem loja), com cache para abrir sem internet
-- [ ] Notificações push (Web Push; no iPhone só com o app instalado na tela inicial)
+- [x] Notificações (Web Push): lembrete no dia de treino no horário escolhido e resumo da semana no domingo; agendador pg_cron
 - [ ] Lojas: EAS Build (APK Android; TestFlight/iOS exige conta Apple)
 - [ ] Conectar Strava também no app nativo (hoje só pelo site)
 - [x] Aba Evolução: volume feito × planejado, sequência de semanas cumpridas, evolução do limiar nos testes
@@ -45,6 +45,7 @@ Prioridade de cima para baixo. Atualizado em 01/12/2026.
 - [ ] Garmin: exportar treino em .FIT (cópia via USB) agora; Training API quando a Garmin reabrir inscrições
 
 ## P4 — Visual e uso
+- [ ] Tema claro (seguir o celular + Automático/Claro/Escuro no Perfil): logo "fundo claro" do kit, verde mais escuro para textos, mapa claro
 - [ ] Remarcar treino arrastando na faixa da semana; deslizar entre semanas na aba Hoje
 - [ ] Telas de carregamento com o formato do conteúdo; estados vazios melhores
 - [x] Nome e identidade: **Runquivo** (logo RQ, #B4FF00 / #090B0D / #FFFFFF; ícone e favicon)

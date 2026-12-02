@@ -3,3 +3,7 @@
 
 [functions.strava-webhook]
 verify_jwt = false
+
+# Chamada pelo agendador do banco (pg_cron) com o segredo da tabela push_config, sem login de usuário.
+[functions.push-cron]
+verify_jwt = false
