@@ -6,13 +6,20 @@ const SUBJECT = 'https://treinador-virtual-corrida.onrender.com';
 
 /** Chaves VAPID: lê do banco; se ainda não existem, gera e guarda. */
 export async function vapidKeys(admin: SupabaseClient): Promise<{ publicKey: string; privateKey: string }> {
-  const { data } = await admin.from('push_config').select('public_key, private_key').eq('id', 1).maybeSingle();
-  if (data?.public_key && data?.private_key) return { publicKey: data.public_key, privateKey: data.private_key };
+  const read = async () => {
+    const { data, error } = await admin.from('push_config').select('public_key, private_key').eq('id', 1).maybeSingle();
+    if (error) throw new Error(`Notificações ainda não configuradas no banco: rode a migração 20261203100000_push.sql (${error.message}).`);
+    return data;
+  };
+  let row = await read();
+  if (!row) { await admin.from('push_config').insert({ id: 1 }); row = await read(); } // linha de configuração faltando
+  if (row?.public_key && row?.private_key) return { publicKey: row.public_key, privateKey: row.private_key };
   const k = webpush.generateVAPIDKeys();
   // só grava se ninguém gravou antes (duas chamadas ao mesmo tempo não trocam a chave)
   await admin.from('push_config').update({ public_key: k.publicKey, private_key: k.privateKey }).eq('id', 1).is('public_key', null);
-  const { data: again } = await admin.from('push_config').select('public_key, private_key').eq('id', 1).maybeSingle();
-  return { publicKey: again!.public_key, privateKey: again!.private_key };
+  row = await read();
+  if (!row?.public_key || !row?.private_key) throw new Error('Não foi possível criar as chaves de notificação.');
+  return { publicKey: row.public_key, privateKey: row.private_key };
 }
 
 export interface Payload { title: string; body: string; url?: string; tag?: string }
