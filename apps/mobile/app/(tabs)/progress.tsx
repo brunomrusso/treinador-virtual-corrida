@@ -12,7 +12,12 @@ export default function ProgressScreen() {
   if (!plan) return null;
   const pr = progress(plan, today);
   const trail = plan.profile.mode === 'trail';
-  const shown = pr.weeks.slice(-16);
+  // Últimas semanas + as próximas (só o planejado), para o gráfico ter contexto mesmo na 1ª semana
+  const past = pr.weeks.slice(-8);
+  const future = plan.weeks.filter(w => w.start > today).slice(0, Math.max(3, 10 - past.length))
+    .map(w => ({ i: w.i, planned: w.planned || w.target, done: 0, complete: false, current: false, paused: w.paused, future: true }));
+  const shown = [...past, ...future];
+  const fmtKm = (v: number) => String(Math.round(v * 10) / 10).replace('.', ',');
   const cur = pr.weeks.find(w => w.current);
   const finished = pr.weeks.filter(w => w.finished && !w.paused);
   const completed = finished.filter(w => w.complete).length;
@@ -26,14 +31,14 @@ export default function ProgressScreen() {
       <Card>
         <Row style={{ justifyContent: 'space-between' }}>
           <Display size={17}>Planejado × feito</Display>
-          {cur ? <T muted size={12}>esta semana {cur.done} de {cur.planned} km</T> : null}
+          {cur ? <T muted size={12}>esta semana <T size={12} weight="semi" color={c.accent}>{fmtKm(cur.done)}</T> de {fmtKm(cur.planned)} km</T> : null}
         </Row>
         {shown.length ? <DoneVsPlannedBars weeks={shown} /> : <T muted size={13}>Ainda não há semanas para mostrar.</T>}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
-          <Legend color={c.easy} label="Semana cumprida" />
-          <Legend color={c.mid} label="Abaixo do plano" />
           <Legend color={c.accent} label="Esta semana" />
-          <Legend outline label="Planejado" />
+          <Legend color={c.easy} label="Cumprida" />
+          <Legend color={c.mid} label="Abaixo do plano" />
+          <Legend outline label="Planejado (próximas tracejadas)" />
         </View>
       </Card>
 
