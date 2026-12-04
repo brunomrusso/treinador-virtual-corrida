@@ -16,6 +16,7 @@ Prioridade de cima para baixo. Atualizado em 01/12/2026.
 - [ ] Supabase: proteção contra senhas vazadas e limite de tentativas de login
 - [x] Edge Function `strava`: restringir CORS ao domínio do app
 - [ ] Captcha (Turnstile/hCaptcha) no login e cadastro — ligar no Supabase só junto com o app, senão bloqueia o login
+- [ ] **Próximo (05/12):** Entrar com Google — você: cliente OAuth no Google Cloud (retorno `https://ychwvjypchihidqyshbg.supabase.co/auth/v1/callback`) + provider Google no Supabase; app: botão "Continuar com Google" no login/cadastro e nome puxado da conta. Testar no iPhone instalado
 
 ### Robustez técnica
 - [x] GitHub Actions: rodar testes do motor + checagem de tipos (motor e app) a cada push
