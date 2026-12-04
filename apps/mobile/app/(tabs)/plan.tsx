@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { addDays, athleteModel, goalLabel, currentWeek, fmtShort, isReleased, PHASES, planStats, releaseDate } from '@tvc/engine';
+import { addDays, athleteModel, goalLabel, otherActivities, currentWeek, fmtShort, isReleased, PHASES, planStats, releaseDate } from '@tvc/engine';
 import { VolumeBars } from '../../src/components/Charts';
 import { Icon } from '../../src/components/Icon';
 import { SessionRow } from '../../src/components/SessionRow';
+import { OtherActivities } from '../../src/components/OtherActivities';
 import { Card, Display, Notice, Row, Screen, Stat, T, PageHeader } from '../../src/components/ui';
 import { usePlan } from '../../src/state/PlanContext';
 import { c, f } from '../../src/theme';
@@ -11,7 +12,7 @@ import { c, f } from '../../src/theme';
 const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
 export default function PlanScreen() {
-  const { plan, today } = usePlan();
+  const { plan, today, others } = usePlan();
   const cw = plan ? currentWeek(plan, today) : undefined;
   const [open, setOpen] = useState<number | null>(cw?.i ?? null);
   if (!plan) return null;
@@ -79,6 +80,12 @@ export default function PlanScreen() {
               </Row>
             </Pressable>
             {isOpen ? (w.sessions.length ? w.sessions.map(s => <SessionRow key={s.id} s={s} today={today} />) : <T muted size={13}>Sem treinos nesta semana.</T>) : null}
+            {isOpen && otherActivities(others, w.start, addDays(w.start, 6)).length ? (
+              <View style={{ gap: 2, marginTop: 6, paddingTop: 8, borderTopWidth: 1, borderTopColor: c.lineSoft }}>
+                <T muted size={12}>Outros treinos</T>
+                <OtherActivities acts={otherActivities(others, w.start, addDays(w.start, 6))} compact />
+              </View>
+            ) : null}
           </Card>
         );
       })}

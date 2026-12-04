@@ -51,7 +51,7 @@ async function handle(ev: Record<string, any>) {
   if (!res.ok) return;
   const a = await res.json();
   const type = a.sport_type ?? a.type;
-  if (!RUN_TYPES.includes(type)) { await admin.from('strava_activities').delete().eq('id', id); return; } // mudou para pedal, etc.
+  // Todos os esportes são guardados; o plano de corrida só usa as corridas (o app filtra)
   await admin.from('strava_activities').upsert({
     id: a.id, user_id: conn.user_id, athlete_id: owner, name: a.name ?? null, sport_type: type,
     date: String(a.start_date_local).slice(0, 10), km: Math.round((a.distance ?? 0) / 10) / 100,

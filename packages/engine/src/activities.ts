@@ -87,3 +87,26 @@ export function backfillTerrain(st: PlanState, activities: Activity[]): PlanStat
   }) }));
   return changed ? { ...st, weeks } : st;
 }
+
+/** Nome em português do esporte (tipos do Strava). */
+const SPORT_LABEL: Record<string, string> = {
+  WeightTraining: 'Musculação', Workout: 'Treino', Crossfit: 'Crossfit', HighIntensityIntervalTraining: 'HIIT',
+  Ride: 'Pedal', VirtualRide: 'Pedal indoor', MountainBikeRide: 'Mountain bike', GravelRide: 'Pedal gravel', EBikeRide: 'E-bike', EMountainBikeRide: 'E-bike MTB',
+  Swim: 'Natação', Walk: 'Caminhada', Hike: 'Caminhada em trilha', Yoga: 'Yoga', Pilates: 'Pilates', Elliptical: 'Elíptico',
+  StairStepper: 'Escada', Rowing: 'Remo', VirtualRow: 'Remo indoor', Canoeing: 'Canoagem', Kayaking: 'Caiaque', StandUpPaddling: 'Stand up paddle',
+  Surfing: 'Surfe', Soccer: 'Futebol', Tennis: 'Tênis', Padel: 'Padel', Squash: 'Squash', Badminton: 'Badminton', Pickleball: 'Pickleball',
+  TableTennis: 'Tênis de mesa', Basketball: 'Basquete', Volleyball: 'Vôlei', RockClimbing: 'Escalada', AlpineSki: 'Esqui', NordicSki: 'Esqui nórdico',
+  BackcountrySki: 'Esqui fora de pista', Snowboard: 'Snowboard', IceSkate: 'Patinação no gelo', InlineSkate: 'Patins', Skateboard: 'Skate',
+  Golf: 'Golfe', Sail: 'Vela', Windsurf: 'Windsurf', Kitesurf: 'Kitesurf', Wheelchair: 'Cadeira de rodas', Handcycle: 'Handbike',
+  Velomobile: 'Velomóvel', Run: 'Corrida', TrailRun: 'Corrida em trilha', VirtualRun: 'Corrida na esteira',
+};
+export const sportLabel = (type: string) => SPORT_LABEL[type] ?? type.replace(/([a-z])([A-Z])/g, '$1 $2');
+export const isRun = (a: Pick<Activity, 'sportType'>) => RUN_TYPES.includes(a.sportType);
+
+/**
+ * Outros treinos (musculação, pedal, natação...) entre duas datas, do mais antigo ao mais novo.
+ * Só para mostrar: não entram no volume, na aderência nem na avaliação da semana.
+ */
+export function otherActivities(acts: Activity[], from: ISODate, to: ISODate): Activity[] {
+  return acts.filter(a => !isRun(a) && a.date >= from && a.date <= to).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id));
+}

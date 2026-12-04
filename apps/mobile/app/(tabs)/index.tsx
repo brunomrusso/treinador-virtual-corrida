@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Image, Text, View } from 'react-native';
 import {
-  currentWeek, DAY_LONG, diffDays, estimateMinutes, fmtDuration, kmDelta, parseDate, PHASES, stepZones, targetLabel, weekday, weekDoneKm, weekPlannedKm,
+  addDays, currentWeek, DAY_LONG, otherActivities, diffDays, estimateMinutes, fmtDuration, kmDelta, parseDate, PHASES, stepZones, targetLabel, weekday, weekDoneKm, weekPlannedKm,
   type Session,
 } from '@tvc/engine';
 import { ElevationProfile, IntensityChart } from '../../src/components/Charts';
@@ -9,6 +9,7 @@ import { Icon } from '../../src/components/Icon';
 import { SessionRow, statusOf, WeekStrip } from '../../src/components/SessionRow';
 import { TerrainPicker } from '../../src/components/TerrainPicker';
 import { InstallAppBanner } from '../../src/components/InstallApp';
+import { OtherActivities, OtherActivitiesNote } from '../../src/components/OtherActivities';
 import { Btn, Card, Display, Kicker, Notice, Progress, Row, Screen, Stat, T } from '../../src/components/ui';
 import { usePlan } from '../../src/state/PlanContext';
 import { c, f, typeLabel } from '../../src/theme';
@@ -17,7 +18,7 @@ const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'jul
 const longDate = (s: string) => { const d = parseDate(s); return `${DAY_LONG[weekday(s)][0].toUpperCase()}${DAY_LONG[weekday(s)].slice(1)}, ${d.getDate()} de ${MONTHS[d.getMonth()]}`; };
 
 export default function Today() {
-  const { plan, today, setStatus, setTerrain, recovered } = usePlan();
+  const { plan, today, setStatus, setTerrain, recovered, others } = usePlan();
   if (!plan) return null;
   const all = plan.weeks.flatMap(w => w.sessions);
   const todayS = all.find(s => s.date === today);
@@ -26,6 +27,7 @@ export default function Today() {
   const total = plan.weeks[plan.weeks.length - 1].i + 1;
   const daysLeft = diffDays(today, plan.profile.raceDate);
   const inj = plan.injury && plan.injury.returnDate > today ? plan.injury : null;
+  const otherWeek = cw ? otherActivities(others, cw.start, addDays(cw.start, 6)) : [];
 
   return (
     <Screen>
@@ -66,6 +68,13 @@ export default function Today() {
               {cw.sessions.map(s => <SessionRow key={s.id} s={s} today={today} />)}
             </Card>
           ) : <T muted size={13}>Sem treinos nesta semana.</T>}
+          {otherWeek.length ? (
+            <View style={{ gap: 8, marginTop: 6 }}>
+              <Display size={15}>Outros treinos</Display>
+              <Card style={{ paddingVertical: 4, gap: 0 }}><OtherActivities acts={otherWeek} /></Card>
+              <OtherActivitiesNote />
+            </View>
+          ) : null}
         </View>
       ) : null}
 

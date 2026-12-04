@@ -1,7 +1,7 @@
 import * as Crypto from 'expo-crypto';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  autoAdapt, backfillTerrain, canCloseWeekEarly, closeWeeks, dropTargetRace, extendRolling, createPlan, endInjury, matchActivities, setRealTerrain as setRealTerrainFn, moveSession, recordTest, removeRace as removeRaceFn, saveRace as saveRaceFn, registerInjury, setSessionStatus, setSessionTerrain, toISO, updateProfile,
+  autoAdapt, backfillTerrain, isRun, type Activity, canCloseWeekEarly, closeWeeks, dropTargetRace, extendRolling, createPlan, endInjury, matchActivities, setRealTerrain as setRealTerrainFn, moveSession, recordTest, removeRace as removeRaceFn, saveRace as saveRaceFn, registerInjury, setSessionStatus, setSessionTerrain, toISO, updateProfile,
   type AthleteProfile, type DoneDetails, type PlanState, type Severity, type Terrain, type Race, type TestInput, type TestKind,
 } from '@tvc/engine';
 import { archiveActivePlan, loadActivePlan, PlanConflictError, recordInjury, savePlan } from '../lib/planRepo';
@@ -16,6 +16,8 @@ interface PlanValue {
   create: (p: AthleteProfile) => Promise<void>;
   setStatus: (id: string, status: 'pending' | 'done' | 'skipped', extra?: DoneDetails) => Promise<void>;
   strava: StravaStatus | null;
+  /** Outros esportes vindos do Strava (não entram no plano) */
+  others: Activity[];
   syncStrava: (opts?: { silent?: boolean; lastSyncAt?: string | null }) => Promise<number>;
   finishStravaConnect: (code: string, scope?: string) => Promise<void>;
   disconnectStrava: () => Promise<void>;
@@ -44,6 +46,8 @@ export function PlanProvider({ children }: { children: ReactNode }) {
   // Para qual usuário o plano já foi carregado: evita mostrar "sem plano" no instante entre o login e a carga
   const [loadedFor, setLoadedFor] = useState<string | null | undefined>(undefined);
   const [strava, setStrava] = useState<StravaStatus | null>(null);
+  // Outros esportes do Strava (musculação, pedal...): só para mostrar na semana
+  const [others, setOthers] = useState<Activity[]>([]);
   const planRef = useRef<PlanState | null>(null);
   planRef.current = plan;
   const planId = useRef<string | null>(null);
@@ -123,6 +127,7 @@ export function PlanProvider({ children }: { children: ReactNode }) {
       if (!opts?.silent || isStale(opts.lastSyncAt ?? null)) {
         try { acts = await stravaSync(current.planStart); } catch (e) { if (!opts?.silent) throw e; } // em silêncio, fica com o que já está no banco
       }
+      setOthers(acts.filter(a => !isRun(a)));
       const latest = planRef.current ?? current;
       const r = matchActivities(backfillTerrain(latest, acts), acts, today);
       const closed = afterChange(r.state);
@@ -152,6 +157,7 @@ export function PlanProvider({ children }: { children: ReactNode }) {
       setStrava(await stravaStatus());
       await syncStrava();
     },
+    others,
     disconnectStrava: async () => { await stravaDisconnect(); setStrava({ connected: false, athleteName: null, lastSyncAt: null }); },
     create: async p => {
       await archiveActivePlan();

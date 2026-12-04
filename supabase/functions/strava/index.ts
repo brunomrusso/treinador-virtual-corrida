@@ -162,11 +162,11 @@ Deno.serve(async req => {
               avgHr: a.has_heartrate && a.average_heartrate ? Math.round(a.average_heartrate) : null,
               hasGps: !!(a.map?.summary_polyline), trainer: !!a.trainer,
             });
-            if (RUN_TYPES.includes(a.sport_type ?? a.type)) rows.push(activityRow(a, user.id, conn.athlete_id));
+            rows.push(activityRow(a, user.id, conn.athlete_id)); // todos os esportes: o app só usa corridas no plano
           }
           if (list.length < 100) break;
         }
-        // Guarda as corridas no banco (com o trajeto): o app passa a ler de lá
+        // Guarda as atividades no banco (com o trajeto): o app passa a ler de lá
         if (rows.length) await admin.from('strava_activities').upsert(rows);
         await admin.from('strava_connections').update({ last_sync_at: new Date().toISOString() }).eq('user_id', user.id);
         return json({ activities });

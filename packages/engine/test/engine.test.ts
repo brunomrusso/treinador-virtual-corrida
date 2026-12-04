@@ -738,3 +738,15 @@ test('cancelar a prova-alvo no meio do ciclo: segue em manutenção sem perder o
   assert.ok(d.log[0].text.startsWith('Prova-alvo cancelada'));
   assert.ok((d.profile.maintainKm ?? 0) >= 8);
 });
+
+import { otherActivities, sportLabel } from '../src/index.ts';
+
+test('outros esportes: aparecem à parte e não marcam treino de corrida', () => {
+  const a = (o: Partial<import('../src/index.ts').Activity>) => ({ id: 1, date: TODAY, sportType: 'Run', km: 8, movingMin: 45, elevGain: 0, hasGps: true, ...o });
+  const acts = [a({ id: 1, sportType: 'WeightTraining', km: 0, movingMin: 50 }), a({ id: 2, sportType: 'Ride', km: 30 }), a({ id: 3 }), a({ id: 4, sportType: 'Swim', date: addDays(TODAY, 9) })];
+  assert.deepEqual(otherActivities(acts, TODAY, addDays(TODAY, 6)).map(x => x.id), [1, 2]);
+  assert.equal(sportLabel('WeightTraining'), 'Musculação'); assert.equal(sportLabel('Ride'), 'Pedal'); assert.equal(sportLabel('SomethingNew'), 'Something New');
+  const st = createPlan(half, TODAY);
+  const r = matchActs(st, [a({ id: 9, sportType: 'WeightTraining', date: all(st)[0].date })], all(st)[0].date);
+  assert.equal(r.matched.length, 0, 'musculação não marca treino de corrida');
+});
