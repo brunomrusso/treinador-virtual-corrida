@@ -41,7 +41,7 @@ function Gate() {
   useEffect(() => {
     if (busy) return;
     const area = segments[0];
-    if (area === 'legal') return; // termos e privacidade abrem com ou sem login
+    if (area === 'legal' || area === 'reset-password') return; // termos, privacidade e nova senha abrem com ou sem login
     if (!session) { if (area !== '(auth)') router.replace('/welcome'); return; }
     if (consent === 'missing') { if (area !== 'consent') router.replace('/consent'); return; }
     if (!plan) { if (area !== 'onboarding') router.replace('/onboarding'); return; }

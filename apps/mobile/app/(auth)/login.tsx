@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
+import { c } from '../../src/theme';
 import { notify } from '../../src/lib/notify';
 import { ConsentFields } from '../../src/components/ConsentFields';
 import { LEGAL } from '../../src/legal';
@@ -33,6 +34,20 @@ export default function Login() {
     } finally { setBusy(false); }
   }
 
+  async function forgot() {
+    const e = email.trim();
+    if (!e.includes('@')) { notify('Esqueci minha senha', 'Digite seu e-mail no campo acima e toque de novo em "Esqueci minha senha".'); return; }
+    setBusy(true);
+    try {
+      const redirectTo = Platform.OS === 'web' ? `${window.location.origin}/reset-password` : undefined;
+      const { error } = await supabase.auth.resetPasswordForEmail(e, { redirectTo });
+      if (error) throw error;
+      notify('Verifique seu e-mail', `Se ${e} tiver conta, enviamos um link para criar uma senha nova. Confira também o spam.`);
+    } catch (err: any) {
+      notify('Não foi possível enviar', /rate limit|seconds/i.test(err?.message ?? '') ? 'Aguarde um minuto e tente de novo.' : translate(err?.message));
+    } finally { setBusy(false); }
+  }
+
   const invalid = !email.includes('@') || password.length < (mode === 'up' ? 8 : 6) || (mode === 'up' && (!name.trim() || !terms || !health));
   return (
     <Screen footer={<Btn label={busy ? 'Aguarde…' : mode === 'in' ? 'Entrar' : 'Criar conta'} onPress={submit} disabled={invalid || busy} />}>
@@ -48,6 +63,11 @@ export default function Login() {
         {mode === 'up' ? <Field label="Nome" value={name} onChangeText={setName} autoComplete="name" placeholder="Como quer ser chamado" /> : null}
         <Field label="E-mail" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" placeholder="voce@email.com" />
         <Field label="Senha" value={password} onChangeText={setPassword} secureTextEntry autoComplete={mode === 'in' ? 'password' : 'new-password'} placeholder={mode === 'up' ? 'Mínimo de 8 caracteres' : 'Sua senha'} />
+        {mode === 'in' ? (
+          <Pressable onPress={forgot} disabled={busy} accessibilityRole="link" hitSlop={8} style={{ alignSelf: 'flex-end' }}>
+            <T size={13} color={c.accent} weight="semi">Esqueci minha senha</T>
+          </Pressable>
+        ) : null}
       </View>
       {mode === 'up' ? <ConsentFields terms={terms} health={health} onTerms={setTerms} onHealth={setHealth} /> : null}
       <T muted size={12} style={{ textAlign: 'center' }}>Seus treinos ficam salvos na sua conta e aparecem em qualquer aparelho.</T>
