@@ -685,3 +685,56 @@ test('domingo 19h: fecha a semana e libera a próxima só sem treino pendente no
   assert.equal(canCloseWeekEarly(r.state, sunday, 22), false, 'já fechada');
   assert.equal(closeWeeks(st, sunday, 10).state.evaluated.includes(w0.start), false, 'de manhã não fecha');
 });
+
+import { goalOf, goalLabel, extendRolling, dropTargetRace, cycleEnd, ROLLING_WEEKS, START_WEEKS } from '../src/index.ts';
+
+test('objetivo manter: sem prova nem polimento, volume estável, estende sozinho', () => {
+  const p: AthleteProfile = { ...half, goal: 'maintain', maintainKm: 30, goalDist: 10, raceName: undefined, goalTime: undefined, raceDate: cycleEnd(TODAY, ROLLING_WEEKS) };
+  const st = createPlan(p, TODAY);
+  assert.equal(st.weeks.length, ROLLING_WEEKS);
+  assert.ok(!all(st).some(s => s.type === 'race'), 'sem dia de prova');
+  assert.ok(!st.weeks.some(w => w.phase === 3), 'sem polimento');
+  assert.ok(Math.max(...st.weeks.map(w => w.target)) <= 31, 'não passa do volume de manutenção');
+  assert.ok(st.weeks.some(w => w.recovery), 'tem semanas mais leves');
+  assert.equal(goalLabel(p), 'Manter o condicionamento');
+  assert.equal(extendRolling(st, TODAY), st, 'ainda longe do fim: nada muda');
+  const later = addDays(TODAY, 7 * 8);
+  const ext = extendRolling(st, later);
+  assert.ok(ext.profile.raceDate > st.profile.raceDate && ext.weeks.length > st.weeks.length, 'estendeu o horizonte');
+});
+
+test('objetivo evoluir: termina numa tomada de tempo registrável', () => {
+  const p: AthleteProfile = { ...half, goal: 'improve', goalDist: 10, raceName: undefined, raceDate: cycleEnd(TODAY, 10) };
+  const st = createPlan(p, TODAY);
+  const last = all(st).at(-1)!;
+  assert.equal(last.type, 'race'); assert.equal(last.test, 'race');
+  assert.match(last.title, /Tomada de tempo: 10 km/);
+  assert.equal(goalOf(p), 'improve');
+  assert.ok(whySession(st, last.id)[0].includes('tomada de tempo'));
+});
+
+test('objetivo começar a correr: corrida/caminhada progressiva até correr contínuo', () => {
+  const p: AthleteProfile = { ...half, level: 'ini', goal: 'start', goalDist: 5, weeklyKm: 0, recentTime: undefined, recentDist: undefined, raceName: undefined, goalTime: undefined, daysPerWeek: 3, availDays: [1, 3, 5], longDay: 5, raceDate: cycleEnd(TODAY, START_WEEKS) };
+  const st = createPlan(p, TODAY);
+  assert.ok(!all(st).some(s => s.type === 'quality'), 'sem treino de qualidade');
+  const first = st.weeks[0].sessions[0], late = st.weeks[START_WEEKS - 2].sessions[0];
+  assert.equal(first.title, 'Corrida/caminhada');
+  assert.match(first.steps[1], /^\d+ × \(1' correndo/);
+  assert.equal(late.title, 'Corrida contínua');
+  const last = all(st).at(-1)!;
+  assert.match(last.title, /Desafio final: 5 km/);
+});
+
+test('cancelar a prova-alvo no meio do ciclo: segue em manutenção sem perder o histórico', () => {
+  let st = createPlan(half, TODAY);
+  const s0 = all(st)[0];
+  st = setSessionStatus(st, s0.id, 'done', { realKm: s0.km });
+  const today = addDays(TODAY, 14);
+  const d = dropTargetRace(st, today);
+  assert.equal(d.profile.goal, 'maintain');
+  assert.equal(d.profile.raceName, undefined);
+  assert.equal(all(d).find(x => x.id === s0.id)?.status, 'done', 'histórico mantido');
+  assert.ok(!all(d).some(x => x.type === 'race' && x.date > today), 'sem prova no futuro');
+  assert.ok(d.log[0].text.startsWith('Prova-alvo cancelada'));
+  assert.ok((d.profile.maintainKm ?? 0) >= 8);
+});

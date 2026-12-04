@@ -18,7 +18,9 @@ export default function RaceForm() {
   const isTarget = id === 'target';
   const existing = plan?.races?.find(r => r.id === id);
   const init = isTarget && p
-    ? { name: p.raceName ?? '', mode: p.mode, km: String(p.mode === 'trail' ? p.trailKm ?? '' : p.goalDist ?? ''), dplus: String(p.trailDplus ?? ''), date: p.raceDate as string | null, goal: p.goalTime ?? '', priority: 'B' as 'B' | 'C' }
+    ? { name: p.raceName ?? '', mode: p.mode, km: String(p.mode === 'trail' ? p.trailKm ?? '' : p.goalDist ?? ''), dplus: String(p.trailDplus ?? ''),
+        // sem prova-alvo ainda (manter/evoluir/começar): a data começa em branco
+        date: ((p.goal ?? 'race') === 'race' ? p.raceDate : null) as string | null, goal: p.goalTime ?? '', priority: 'B' as 'B' | 'C' }
     : existing
       ? { name: existing.name, mode: existing.mode, km: String(existing.km), dplus: String(existing.dplus ?? ''), date: existing.date as string | null, goal: existing.goalTime ?? '', priority: existing.priority }
       : { name: '', mode: 'road' as const, km: '10', dplus: '', date: null as string | null, goal: '', priority: 'B' as 'B' | 'C' };
@@ -35,7 +37,7 @@ export default function RaceForm() {
     : !date ? 'Escolha a data da prova.'
     : isTarget && date < addDays(today, 14) ? 'A prova alvo precisa estar a pelo menos 2 semanas.'
     : !isTarget && date < today ? 'A data já passou.'
-    : !isTarget && date >= p.raceDate ? 'Provas B e C precisam ser antes da prova alvo. Para mudar a prova alvo, edite-a na aba Provas.'
+    : !isTarget && (p.goal ?? 'race') === 'race' && date >= p.raceDate ? 'Provas B e C precisam ser antes da prova alvo. Para mudar a prova alvo, edite-a na aba Provas.'
     : isTarget && f.mode === 'road' && !ROAD.includes(km) ? 'Na rua, a prova alvo precisa ser 5, 10, 21 ou 42 km.'
     : f.goal && !parseTime(f.goal) ? 'Tempo-alvo no formato h:mm:ss ou mm:ss.' : '';
   const race: Race | null = !error && date ? {
@@ -51,7 +53,7 @@ export default function RaceForm() {
     try {
       if (isTarget) {
         await changeProfile({
-          ...p!, raceName: race.name || undefined, mode: race.mode, raceDate: date, goalTime: race.goalTime,
+          ...p!, goal: 'race', maintainKm: undefined, raceName: race.name || undefined, mode: race.mode, raceDate: date, goalTime: race.goalTime,
           ...(race.mode === 'road' ? { goalDist: km, trailKm: undefined, trailDplus: undefined } : { trailKm: km, trailDplus: race.dplus ?? 0 }),
         }, 'Prova alvo atualizada: o plano foi recalculado até a nova prova.');
       } else await saveRace(race);
@@ -84,7 +86,7 @@ export default function RaceForm() {
           <Field label="Altimetria D+" unit="m" value={f.dplus} onChangeText={v => up({ dplus: v })} keyboardType="number-pad" placeholder="900" />
         </FieldRow>
       )}
-      <DateField label="Data" value={f.date} onChange={d => up({ date: d })} min={isTarget ? addDays(today, 14) : today} max={isTarget ? undefined : addDays(p.raceDate, -1)} />
+      <DateField label="Data" value={f.date} onChange={d => up({ date: d })} min={isTarget ? addDays(today, 14) : today} max={isTarget || (p.goal ?? 'race') !== 'race' ? undefined : addDays(p.raceDate, -1)} />
       <Field label="Tempo-alvo (opcional)" value={f.goal} onChangeText={v => up({ goal: v })} placeholder="ex.: 1:45:00" />
 
       {!isTarget ? (

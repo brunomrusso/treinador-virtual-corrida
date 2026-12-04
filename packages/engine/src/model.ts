@@ -80,7 +80,9 @@ export function suggestLevel(p: Pick<AthleteProfile, 'weeklyKm' | 'years' | 'pas
 export function planWarnings(p: AthleteProfile, m: AthleteModel, start: ISODate): string[] {
   const w: string[] = [];
   const weeks = diffDays(mondayOf(start), mondayOf(p.raceDate)) / 7 + 1;
-  if (weeks < m.minWeeks) w.push(`Faltam só ${weeks} semanas — para esse objetivo o ideal seriam ${m.minWeeks}+. O plano será comprimido; priorize completar bem a prova.`);
+  const goal = p.goal ?? 'race';
+  if (goal === 'maintain') return m.returning ? [`Retomada: como você já tem base, o plano recomeça em ~${Math.round(m.startVolume)} km/semana e sobe aos poucos até o volume que você quer manter.`] : [];
+  if (goal === 'race' && weeks < m.minWeeks) w.push(`Faltam só ${weeks} semanas — para esse objetivo o ideal seriam ${m.minWeeks}+. O plano será comprimido; priorize completar bem a prova.`);
   if (m.goalMin && !m.trail) {
     const pred = predictTime(m.vdot, m.raceKm), gap = 1 - m.goalMin / pred;
     if (gap > 0.07) w.push(`Sua meta é ${Math.round(gap * 100)}% mais rápida que a previsão pelo seu histórico (${fmtTime(pred)}). O plano usa a meta como ritmo de prova, mas os treinos-base usam seu nível atual.`);
@@ -88,7 +90,7 @@ export function planWarnings(p: AthleteProfile, m: AthleteModel, start: ISODate)
   if (m.returning) w.push(`Retomada: como você já tem base, o plano recomeça em ~${Math.round(m.startVolume)} km/semana e sobe mais rápido nas primeiras semanas, até perto do seu volume habitual. Se sentir dor ou cansaço fora do normal, segure a progressão.`);
   if (m.trail && p.trailDays && !p.trailDays.includes(p.longDay)) w.push('Seu longão cai num dia sem acesso à trilha. Dá para fazer na esteira ou na rua, mas, se puder, faça o longão no dia em que vai à trilha: é o treino que mais se beneficia do terreno.');
   if (m.trail && p.trailDays && p.trailDays.length === 0 && !p.treadmill) w.push('Sem trilha nem esteira, as subidas virão de ladeiras e escadarias. Funciona, mas tente ao menos um treino por mês em trilha antes da prova.');
-  if (p.level === 'ini' && m.ref >= 42.2 && (Number(p.weeklyKm) || 0) < 20) w.push('Maratona ou ultra como primeira prova longa é um salto grande. Considere uma meia antes.');
+  if (goal === 'race' && p.level === 'ini' && m.ref >= 42.2 && (Number(p.weeklyKm) || 0) < 20) w.push('Maratona ou ultra como primeira prova longa é um salto grande. Considere uma meia antes.');
   return w;
 }
 

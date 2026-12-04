@@ -32,6 +32,15 @@ export interface TestResult { date: ISODate; sessionId?: string; kind: TestKind;
 /** Data local no formato YYYY-MM-DD */
 export type ISODate = string;
 
+/**
+ * Objetivo do plano:
+ * - race: prova-alvo com data (o ciclo termina nela)
+ * - maintain: manter o condicionamento (plano contínuo, sem data de fim; estende sozinho)
+ * - improve: evoluir numa distância (ciclo que termina numa tomada de tempo)
+ * - start: começar a correr (corrida/caminhada até correr 5 km; termina num desafio)
+ */
+export type Goal = 'race' | 'maintain' | 'improve' | 'start';
+
 export interface AthleteProfile {
   level: Level;
   years?: number;
@@ -55,7 +64,12 @@ export interface AthleteProfile {
   /** Trail: distância e ganho de altimetria */
   trailKm?: number;
   trailDplus?: number;
+  /** Objetivo (ausente = prova-alvo) */
+  goal?: Goal;
+  /** Manutenção: volume semanal a manter (km) */
+  maintainKm?: number;
   raceName?: string;
+  /** Data da prova-alvo; nos outros objetivos, a data da tomada de tempo ou o fim do horizonte atual (manutenção) */
   raceDate: ISODate;
   goalTime?: string;
   daysPerWeek: number;

@@ -38,6 +38,8 @@ Prioridade de cima para baixo. Atualizado em 01/12/2026.
 - [ ] Lojas: EAS Build (APK Android; TestFlight/iOS exige conta Apple)
 - [ ] Conectar Strava também no app nativo (hoje só pelo site)
 - [x] Aba Evolução: volume feito × planejado, sequência de semanas cumpridas, evolução do limiar nos testes
+- [x] Objetivos sem prova: manter o condicionamento (plano contínuo), evoluir numa distância (tomada de tempo), começar a correr (corrida/caminhada até 5 km); cancelar a prova-alvo no meio do ciclo
+- [ ] Importar outros esportes do Strava (musculação, bike, natação) como treino complementar: aparecer na semana e pesar na carga, sem contar km de corrida
 - [ ] Força e mobilidade: 2 sessões curtas/semana (prevenção de lesão; descida e tornozelo no trail)
 - [ ] Estratégia de prova: ritmo por trecho (rua); nutrição por hora e por posto (ultra)
 - [x] "Por que este treino?" em cada sessão

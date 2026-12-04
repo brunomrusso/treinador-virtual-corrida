@@ -1,7 +1,7 @@
 import * as Crypto from 'expo-crypto';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  autoAdapt, backfillTerrain, canCloseWeekEarly, closeWeeks, createPlan, endInjury, matchActivities, setRealTerrain as setRealTerrainFn, moveSession, recordTest, removeRace as removeRaceFn, saveRace as saveRaceFn, registerInjury, setSessionStatus, setSessionTerrain, toISO, updateProfile,
+  autoAdapt, backfillTerrain, canCloseWeekEarly, closeWeeks, dropTargetRace, extendRolling, createPlan, endInjury, matchActivities, setRealTerrain as setRealTerrainFn, moveSession, recordTest, removeRace as removeRaceFn, saveRace as saveRaceFn, registerInjury, setSessionStatus, setSessionTerrain, toISO, updateProfile,
   type AthleteProfile, type DoneDetails, type PlanState, type Severity, type Terrain, type Race, type TestInput, type TestKind,
 } from '@tvc/engine';
 import { archiveActivePlan, loadActivePlan, PlanConflictError, recordInjury, savePlan } from '../lib/planRepo';
@@ -30,6 +30,8 @@ interface PlanValue {
   removeRace: (id: string) => Promise<void>;
   submitTest: (sessionId: string, kind: TestKind, input: TestInput, apply: boolean) => Promise<void>;
   reset: () => Promise<void>;
+  /** Cancela a prova-alvo e segue treinando em manutenção (histórico mantido) */
+  dropTarget: () => Promise<void>;
   reload: () => Promise<void>;
 }
 const PlanCtx = createContext<PlanValue | null>(null);
@@ -96,7 +98,9 @@ export function PlanProvider({ children }: { children: ReactNode }) {
       planId.current = stored.id;
       baseRef.current = stored.updatedAt;
       savedRef.current = stored.state;
-      const { state, adapted } = closeWeeks(stored.state, today, new Date().getHours());
+      const closed = closeWeeks(stored.state, today, new Date().getHours());
+      // Manutenção: estende o horizonte quando faltar pouco
+      const { state, adapted } = { state: extendRolling(closed.state, today), adapted: closed.adapted };
       if (state !== stored.state) await commit(state, stored.state).catch(() => {});
       else setPlan(state);
       if (adapted) notify('Plano readaptado', state.log[0]?.text ?? '');
@@ -182,6 +186,7 @@ export function PlanProvider({ children }: { children: ReactNode }) {
       const done = already ? plan : setSessionStatus(plan, sessionId, 'done', { realMin: Math.round(input.minutes), realAvgHr: input.avgHr ?? null, source: 'manual' });
       await commit(recordTest(done, kind, input, today, apply, sessionId), plan);
     },
+    dropTarget: async () => { if (plan) { const next = dropTargetRace(plan, today); await commit(next, plan); notify('Prova-alvo cancelada', next.log[0]?.text ?? ''); } },
     reset: async () => { await archiveActivePlan(); planId.current = null; savedRef.current = null; setPlan(null); },
   };
   return <PlanCtx.Provider value={value}>{children}</PlanCtx.Provider>;

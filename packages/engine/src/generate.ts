@@ -1,7 +1,8 @@
 import type { AthleteProfile, Injury, ISODate, Race, Session, Week } from './types.ts';
 import { addDays, diffDays, mondayOf } from './dates.ts';
 import { athleteModel, clamp, half, phaseOf, weekLayout, type AthleteModel } from './model.ts';
-import { easyRun, longRun, qualityWorkout, raceDay, testWorkout, type Workout } from './workouts.ts';
+import { easyRun, longRun, qualityWorkout, raceDay, startSession, testWorkout, timeTrial, type Workout } from './workouts.ts';
+import { endsInTimeTrial, isRolling } from './goals.ts';
 import { testKindFor } from './zones.ts';
 import { applyRaces } from './races.ts';
 import { defaultTerrain, trailVariants } from './terrain.ts';
@@ -38,7 +39,9 @@ export function generateWeeks(p: AthleteProfile, ctx: GenerateContext): Generate
   const N = diffDays(planMon, raceMon) / 7 + 1;
   const slots = weekLayout(p);
   const n = slots.length;
-  const taper = Math.min(m.taper, Math.max(1, N - 1));
+  // Manutenção: sem polimento nem prova; as fases se alternam em blocos de 4 semanas
+  const rolling = isRolling(p);
+  const taper = rolling ? 0 : Math.min(m.taper, Math.max(1, N - 1));
   const k = Math.max(0, Math.floor(diffDays(planMon, ctx.from) / 7));
 
   const inj = ctx.injury && ctx.injury.returnDate > ctx.from ? ctx.injury : null;
@@ -46,15 +49,15 @@ export function generateWeeks(p: AthleteProfile, ctx: GenerateContext): Generate
   const retW = inj ? Math.floor(diffDays(planMon, inj.returnDate) / 7) : -1;
   const noQ = inj ? INJ_NO_QUALITY_WEEKS[inj.severity] : -1;
 
-  const peak = Math.max(m.peak, Math.min(ctx.startVolume, m.peak * 1.15));
+  const peak = rolling ? Math.max(8, Number(p.maintainKm) || m.startVolume) : Math.max(m.peak, Math.min(ctx.startVolume, m.peak * 1.15));
   let build = ctx.startVolume, maxBuild = ctx.startVolume;
   let longBase = Math.max(m.longStart, ctx.startVolume * 0.35, 4);
   const weeks: Week[] = [];
 
   for (let i = k; i < N; i++) {
-    const phase = phaseOf(i, N, taper);
+    const phase = rolling ? (i < 3 ? 0 : (Math.floor((i - 3) / 4) % 2 === 0 ? 1 : 2)) : phaseOf(i, N, taper);
     const start = addDays(planMon, i * 7);
-    const isRaceWeek = i === N - 1;
+    const isRaceWeek = !rolling && i === N - 1;
     let vol: number, recovery = false;
 
     if (inj && i < retW) vol = 0;
@@ -115,6 +118,13 @@ export function generateWeeks(p: AthleteProfile, ctx: GenerateContext): Generate
         if (date < ctx.from || date < ctx.planStart) continue;
         if (inj && date < inj.returnDate) continue;
         if (isRaceWeek && date >= p.raceDate) continue;
+        if (p.goal === 'start') {
+          // Começar a correr: só corrida/caminhada progressiva (sem treino de qualidade); véspera do desafio livre
+          if (isRaceWeek && diffDays(date, p.raceDate) <= 1) continue;
+          const longer = s.role === 'long' && !isRaceWeek;
+          sessions.push(mk(date, longer ? 'long' : 'easy', startSession(m, i, N, longer), false, 0));
+          continue;
+        }
         if (isRaceWeek) {
           const before = diffDays(date, p.raceDate);
           if (before <= 1) continue;
@@ -130,12 +140,12 @@ export function generateWeeks(p: AthleteProfile, ctx: GenerateContext): Generate
           sessions.push(mk(date, 'easy', easyRun(p, m, eKm, vol, d), false, d));
         }
       }
-      if (isRaceWeek) sessions.push(mk(p.raceDate, 'race', raceDay(p, m), true, m.dplus));
+      if (isRaceWeek) sessions.push(mk(p.raceDate, 'race', endsInTimeTrial(p) ? timeTrial(p, m) : raceDay(p, m), true, endsInTimeTrial(p) ? 0 : m.dplus));
       if (sessions.some(x => x.type === 'long') && longKm > longBase) longBase = longKm;
     }
 
     const planned = sessions.reduce((a, s) => a + (s.type === 'race' ? 0 : s.km), 0);
-    weeks.push({ i, start, phase, target: Math.round(vol), recovery, paused: vol === 0, dplus: Math.round(dTarget), planned: half(planned), sessions });
+    weeks.push({ i, start, phase, target: p.goal === 'start' ? Math.round(planned) : Math.round(vol), recovery, paused: vol === 0, dplus: Math.round(dTarget), planned: half(planned), sessions });
   }
   if (ctx.races?.length) applyRaces(p, m, weeks, ctx.races, ctx.from, ctx.revision);
   return { weeks, model: m, totalWeeks: N };

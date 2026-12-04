@@ -45,6 +45,10 @@ export function whySession(st: PlanState, id: string): string[] {
     if (s.test === 'race') out.push('Registre seu tempo: uma prova é o melhor teste para recalibrar seus ritmos.');
     return out;
   }
+  if (s.type === 'race' && (st.profile.goal === 'improve' || st.profile.goal === 'start'))
+    return [st.profile.goal === 'start'
+      ? 'O desafio que fecha o ciclo: correr a distância inteira. Não importa o tempo — importa chegar. A marca de hoje calibra o seu próximo plano.'
+      : 'A tomada de tempo que fecha o ciclo: mostra quanto você evoluiu desde o início e recalibra seus ritmos para o próximo plano. Semana mais leve antes, para você chegar descansado.'];
   if (s.type === 'race') return ['É o dia. Tudo no ciclo foi pensado para você chegar aqui descansado e preparado. Nada de novo hoje.'];
 
   if (s.test) {
@@ -69,13 +73,16 @@ export function whySession(st: PlanState, id: string): string[] {
   }
 
   if (week.recovery) out.push('Semana de recuperação: volume cerca de 25% menor para o corpo assimilar as últimas semanas. É aqui que você fica mais forte.');
-  else if (!week.paused) out.push(PHASE_WHY[week.phase]);
+  else if (!week.paused) out.push(st.profile.goal === 'maintain'
+    ? 'Plano de manutenção: o volume fica estável e os treinos se alternam em blocos de 4 semanas (3 de carga e 1 mais leve), com um teste a cada ~8 semanas para recalibrar os ritmos.'
+    : PHASE_WHY[week.phase]);
 
   const prev = st.weeks.find(w => w.i === week.i - 1);
   if (prev && prev.target > 0 && week.target > prev.target && !week.recovery && week.phase < 3) {
     out.push(`Volume da semana: ${week.target} km (+${Math.round(((week.target - prev.target) / prev.target) * 100)}% sobre a anterior) — subida gradual para evitar lesão.`);
   }
   const weeksToRace = Math.ceil(diffDays(s.date, st.profile.raceDate) / 7);
-  if (weeksToRace > 0) out.push(`Faltam ${weeksToRace} semana${weeksToRace > 1 ? 's' : ''} para a prova-alvo (fase: ${PHASES[week.phase].toLowerCase()}).`);
+  const target = st.profile.goal === 'improve' ? 'a tomada de tempo' : st.profile.goal === 'start' ? 'o desafio final' : 'a prova-alvo';
+  if (weeksToRace > 0 && st.profile.goal !== 'maintain') out.push(`Faltam ${weeksToRace} semana${weeksToRace > 1 ? 's' : ''} para ${target} (fase: ${PHASES[week.phase].toLowerCase()}).`);
   return out;
 }

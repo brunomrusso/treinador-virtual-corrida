@@ -79,6 +79,47 @@ export function raceDay(p: AthleteProfile, m: AthleteModel): Workout {
     'Nada de novo no dia: tênis, roupa e gel já testados.'] };
 }
 
+/**
+ * "Começar a correr": corrida/caminhada em que os minutos correndo sobem ao longo do ciclo
+ * (1 → 30 min contínuos). O dia mais longo da semana tem 10 min a mais.
+ */
+export function startSession(m: AthleteModel, i: number, N: number, longer: boolean): Workout {
+  const RUN = [1, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30];
+  const t = N > 2 ? Math.min(1, Math.max(0, i / (N - 2))) : 1;
+  const run = RUN[Math.round(t * (RUN.length - 1))];
+  const fmtM = (x: number) => String(x).replace('.', ',');
+  const walkPace = 12; // min/km caminhando rápido
+  if (run >= 20) {
+    const main = Math.min(run + (longer ? 5 : 0), 35);
+    const km = half(Math.max(1.5, main / m.paces.E[1] + 10 / walkPace));
+    return { title: 'Corrida contínua', km, runWalk: true, steps: ["5' caminhada rápida", `${main}' correndo leve, sem parar`, "5' caminhada para soltar", 'Ritmo de conversa: se não der para falar, diminua'] };
+  }
+  const walk = run < 3 ? 2 : run < 10 ? 1.5 : 1;
+  const total = longer ? 40 : 30;
+  const reps = Math.max(3, Math.floor((total - 10) / (run + walk)));
+  const km = half(Math.max(1.5, (reps * run) / m.paces.E[1] + (reps * walk + 10) / walkPace));
+  return { title: 'Corrida/caminhada', km, runWalk: true, steps: [
+    "5' caminhada rápida para aquecer",
+    `${reps} × (${fmtM(run)}' correndo leve + ${fmtM(walk)}' caminhando)`,
+    "5' caminhada para soltar",
+    'Correndo bem devagar: o objetivo é completar, não ir rápido'] };
+}
+
+/** Fim do ciclo sem prova: tomada de tempo (evoluir) ou desafio de correr a distância inteira (começar a correr). */
+export function timeTrial(p: AthleteProfile, m: AthleteModel): Workout {
+  const km = m.raceKm;
+  if (p.goal === 'start') return { title: `Desafio final: ${km} km correndo`, km, test: 'race', steps: [
+    'Aquecimento: 5 min caminhando rápido',
+    `${km} km correndo sem parar, num ritmo em que dá para falar frases curtas. Se precisar, caminhe 1 min e volte`,
+    'Anote o tempo: é a sua primeira marca, e ela calibra o próximo plano'] };
+  const goal = m.goalMin ? `meta ${fmtTime(m.goalMin)}` : `previsão ${fmtTime(m.predicted)}`;
+  return { title: `Tomada de tempo: ${String(km).replace('.', ',')} km`, km, test: 'race', steps: [
+    `Aquecimento: 2 km leve + 4 × 20s acelerações`,
+    `${km} km no seu melhor, em percurso plano — ${goal}`,
+    `Ritmo-alvo: ${fmtPace(m.paces.P)}/km. Largue controlado e acelere no fim`,
+    'Anote o tempo exato: ele mostra quanto você evoluiu e recalibra os ritmos'] };
+}
+
 /** Teste de avaliação: recalibra ritmos (e a FC de limiar, no de 30 min). Sempre em terreno plano. */
 export function testWorkout(p: AthleteProfile, m: AthleteModel, kind: TestKind): Workout {
   const wu = 2, cd = 1.5;

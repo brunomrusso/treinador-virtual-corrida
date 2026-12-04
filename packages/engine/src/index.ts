@@ -15,3 +15,4 @@ export * from './geo.ts';
 export * from './progress.ts';
 export * from './why.ts';
 export * from './splits.ts';
+export * from './goals.ts';

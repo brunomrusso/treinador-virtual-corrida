@@ -32,8 +32,10 @@ export default function Today() {
       <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
         <Image source={require('../../assets/brand/logo-horizontal.png')} accessibilityLabel="Runquivo" style={{ width: 178, height: 20 }} resizeMode="contain" />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 7, paddingHorizontal: 11, borderRadius: 99, backgroundColor: c.raised, borderWidth: 1, borderColor: c.line }}>
-          <Icon name="flag" size={14} color={c.accent} strokeWidth={2.2} />
-          <T size={13}><Text style={{ fontFamily: f.display }}>{Math.max(0, daysLeft)}</Text> dias</T>
+          <Icon name={plan.profile.goal === 'maintain' ? 'refresh' : 'flag'} size={14} color={c.accent} strokeWidth={2.2} />
+          {plan.profile.goal === 'maintain'
+            ? <T size={13}>Manutenção</T>
+            : <T size={13}><Text style={{ fontFamily: f.display }}>{Math.max(0, daysLeft)}</Text> dias</T>}
         </View>
       </Row>
 

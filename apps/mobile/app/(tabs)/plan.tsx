@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { addDays, athleteModel, currentWeek, fmtShort, isReleased, PHASES, planStats, releaseDate } from '@tvc/engine';
+import { addDays, athleteModel, goalLabel, currentWeek, fmtShort, isReleased, PHASES, planStats, releaseDate } from '@tvc/engine';
 import { VolumeBars } from '../../src/components/Charts';
 import { Icon } from '../../src/components/Icon';
 import { SessionRow } from '../../src/components/SessionRow';
@@ -23,7 +23,11 @@ export default function PlanScreen() {
 
   return (
     <Screen>
-      <PageHeader title="Plano" subtitle={`${plan.profile.raceName || (m.trail ? 'Prova de trail' : 'Prova-alvo')} · ${d} de ${MONTHS[mo - 1]} de ${y} · ${m.trail ? `${m.raceKm} km · ${m.dplus.toLocaleString('pt-BR')} m D+` : `${m.raceKm} km`}`} />
+      <PageHeader title="Plano" subtitle={
+        plan.profile.goal === 'maintain' ? `Manter o condicionamento · ~${plan.profile.maintainKm ?? Math.round(m.startVolume)} km/semana`
+        : plan.profile.goal === 'start' ? `Começar a correr · desafio de 5 km em ${d} de ${MONTHS[mo - 1]}`
+        : plan.profile.goal === 'improve' ? `${goalLabel(plan.profile)} · tomada de tempo em ${d} de ${MONTHS[mo - 1]} de ${y}`
+        : `${plan.profile.raceName || (m.trail ? 'Prova de trail' : 'Prova-alvo')} · ${d} de ${MONTHS[mo - 1]} de ${y} · ${m.trail ? `${m.raceKm} km · ${m.dplus.toLocaleString('pt-BR')} m D+` : `${m.raceKm} km`}`} />
 
       <Card>
         <Row style={{ justifyContent: 'space-between' }}>
