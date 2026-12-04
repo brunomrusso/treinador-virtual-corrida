@@ -219,7 +219,7 @@ function Review({ profile, today }: { profile: AthleteProfile; today: string }) 
 }
 
 /** Distância, nome, meta e volume conforme o objetivo escolhido. */
-function goalFields(f: { goal: Goal; mode: 'road' | 'trail'; goalDist: number; trailKm: string; trailDplus: string; raceName: string; goalTime: string; maintainKm: string; weeklyKm: string }): Partial<AthleteProfile> {
+function goalFields(f: { goal: Goal; mode: 'road' | 'trail'; goalDist: number; trailKm: string; trailDplus: string; raceName: string; goalTime: string; maintainKm: string; weeklyKm: string }): Partial<AthleteProfile> & Pick<AthleteProfile, 'mode'> {
   if (f.goal === 'start') return { goal: 'start', mode: 'road', goalDist: 5 };
   if (f.goal === 'maintain') {
     const trail = f.mode === 'trail';
