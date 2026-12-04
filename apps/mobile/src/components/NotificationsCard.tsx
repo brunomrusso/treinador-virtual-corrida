@@ -3,9 +3,10 @@ import { View } from 'react-native';
 import { disablePush, enablePush, isSubscribed, loadPrefs, pushSupport, savePrefs, sendTestPush, type NotifPrefs } from '../lib/push';
 import { notify } from '../lib/notify';
 import { c } from '../theme';
-import { Btn, Card, Choice, Label, T, Toggle } from './ui';
+import { TimeWheel } from './TimeWheel';
+import { Btn, Card, Label, T, Toggle } from './ui';
 
-const HOURS = [5, 6, 7, 8, 12, 18, 20];
+const fmtTime = (h: number, m: number) => `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
 
 /** Perfil → Notificações: ativar neste aparelho, horário do lembrete e o que receber. */
 export function NotificationsCard() {
@@ -23,7 +24,7 @@ export function NotificationsCard() {
   if (support === 'unsupported') return null;
 
   const change = async (p: Partial<NotifPrefs>) => {
-    const next = { ...(prefs ?? { daily: true, weekly: true, hour: 7, tz: 'America/Sao_Paulo' }), ...p };
+    const next = { ...(prefs ?? { daily: true, weekly: true, hour: 7, minute: 0, tz: 'America/Sao_Paulo' }), ...p };
     setPrefs(next);
     try { await savePrefs(p); } catch (e: any) { notify('Notificações', e?.message ?? 'Não foi possível salvar'); }
   };
@@ -50,8 +51,8 @@ export function NotificationsCard() {
               <ToggleRow label="Lembrete no dia de treino" hint="Só em dia de treino, se ainda não estiver feito." value={prefs.daily} onChange={v => change({ daily: v })} />
               {prefs.daily ? (
                 <View>
-                  <Label>Horário do lembrete</Label>
-                  <Choice<number> options={HOURS.map(h => [h, `${h}h`] as [number, string])} value={prefs.hour} onChange={v => change({ hour: v })} columns={4} />
+                  <Label>Horário do lembrete · {fmtTime(prefs.hour, prefs.minute)}</Label>
+                  <TimeWheel hour={prefs.hour} minute={prefs.minute} onChange={(hour, minute) => change({ hour, minute })} />
                 </View>
               ) : null}
               <ToggleRow label="Resumo da semana" hint="Domingo, às 19h: treinos e km da semana que começa." value={prefs.weekly} onChange={v => change({ weekly: v })} />

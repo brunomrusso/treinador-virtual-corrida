@@ -1,6 +1,6 @@
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-export type IconName = 'back' | 'more' | 'clock' | 'chart' | 'trend' | 'user' | 'flag' | 'refresh' | 'mountain' | 'calendar' | 'lock' | 'info' | 'check' | 'close' | 'logo';
+export type IconName = 'back' | 'more' | 'clock' | 'chart' | 'trend' | 'user' | 'flag' | 'refresh' | 'mountain' | 'calendar' | 'lock' | 'info' | 'check' | 'close' | 'logo' | 'home';
 
 /** Ícones de traço (stroke), no estilo do protótipo. */
 export function Icon({ name, size = 20, color = '#F2F4F7', strokeWidth = 2 }: { name: IconName; size?: number; color?: string; strokeWidth?: number }) {
@@ -21,6 +21,7 @@ export function Icon({ name, size = 20, color = '#F2F4F7', strokeWidth = 2 }: { 
       {name === 'info' && <><Circle cx={12} cy={12} r={9} {...p} /><Path d="M12 8h.01M11 12h1v5h1" {...p} /></>}
       {name === 'check' && <Path d="M5 12l5 5 9-10" {...p} />}
       {name === 'close' && <Path d="M6 6l12 12M18 6L6 18" {...p} />}
+      {name === 'home' && <Path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" {...p} />}
       {name === 'logo' && <Path d="M3 18l5-7 4 4 3-5 6 8" {...p} />}
     </Svg>
   );

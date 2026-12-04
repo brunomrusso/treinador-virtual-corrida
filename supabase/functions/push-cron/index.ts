@@ -1,4 +1,4 @@
-// Edge Function "push-cron": chamada a cada hora pelo agendador do banco (pg_cron), com o segredo da tabela push_config.
+// Edge Function "push-cron": chamada a cada 15 minutos pelo agendador do banco (pg_cron), com o segredo da tabela push_config.
 // Para cada usuário com notificações, no horário local dele:
 //   - lembrete do treino do dia (se houver treino pendente hoje);
 //   - domingo às 19h: resumo da semana que começa (treinos e km).
@@ -11,10 +11,10 @@ const WEEKLY_HOUR = 19;
 /** Data (YYYY-MM-DD), hora e dia da semana (0 = domingo) no fuso do usuário. */
 function localNow(tz: string) {
   let parts: Intl.DateTimeFormatPart[];
-  try { parts = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23', weekday: 'short' }).formatToParts(new Date()); }
+  try { parts = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'short' }).formatToParts(new Date()); }
   catch { return localNow('America/Sao_Paulo'); }
   const g = (t: string) => parts.find(p => p.type === t)?.value ?? '';
-  return { date: `${g('year')}-${g('month')}-${g('day')}`, hour: Number(g('hour')), dow: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(g('weekday')) };
+  return { date: `${g('year')}-${g('month')}-${g('day')}`, hour: Number(g('hour')), slot: Math.floor(Number(g('minute')) / 15) * 15, dow: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(g('weekday')) };
 }
 const addDays = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const fmtKm = (km: number) => String(Math.round(km * 10) / 10).replace('.', ',');
@@ -31,7 +31,7 @@ Deno.serve(async req => {
       const { data: plan } = await admin.from('plans').select('id').eq('user_id', p.user_id).eq('status', 'active').maybeSingle();
       if (!plan) continue;
 
-      if (p.daily && now.hour === p.hour && p.last_daily !== now.date) {
+      if (p.daily && now.hour === p.hour && now.slot === (p.minute ?? 0) && p.last_daily !== now.date) {
         const { data: s } = await admin.from('sessions').select('id, title, km, type, status')
           .eq('plan_id', plan.id).eq('date', now.date).eq('status', 'pending').limit(1).maybeSingle();
         if (s) {
@@ -41,7 +41,7 @@ Deno.serve(async req => {
         await admin.from('notification_prefs').update({ last_daily: now.date }).eq('user_id', p.user_id);
       }
 
-      if (p.weekly && now.dow === 0 && now.hour === WEEKLY_HOUR && p.last_weekly !== now.date) {
+      if (p.weekly && now.dow === 0 && now.hour === WEEKLY_HOUR && now.slot === 0 && p.last_weekly !== now.date) {
         const from = addDays(now.date, 1), to = addDays(now.date, 7);
         const { data: week } = await admin.from('sessions').select('km, type').eq('plan_id', plan.id).gte('date', from).lte('date', to);
         if (week?.length) {
