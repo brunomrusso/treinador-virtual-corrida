@@ -44,7 +44,21 @@ export function regenerate(st: PlanState, today: ISODate, reason?: { kind: 'adap
     const old = st.weeks.find(w => w.start === nw.start);
     if (old && nw.start <= today) {
       const kept = old.sessions.filter(s => s.date < today || s.status !== 'pending');
-      nw.sessions = [...kept, ...nw.sessions.filter(s => !kept.some(k => k.date === s.date))].sort((a, b) => (a.date < b.date ? -1 : 1));
+      const fresh = nw.sessions.filter(s => !kept.some(k => k.date === s.date));
+      // Treinos que o atleta mudou de dia continuam no dia escolhido (com o conteúdo recalculado).
+      // Se o dia original já passou (o gerador não recria), o treino antigo é mantido como estava.
+      const used = new Set<Session>();
+      for (const o of old.sessions.filter(s => s.moved && s.status === 'pending' && s.date >= today)) {
+        // o par dele é um treino novo do mesmo tipo cujo dia não tem um treino antigo (não mudado) do mesmo tipo
+        const match = fresh.find(f => !used.has(f) && f.type === o.type
+          && !old.sessions.some(x => !x.moved && x.status === 'pending' && x.date === f.date && x.type === f.type));
+        if (match) { used.add(match); match.date = o.date; match.moved = true; }
+        else { const c = { ...o }; used.add(c); fresh.push(c); }
+      }
+      // Dois treinos no mesmo dia: fica o que foi mudado pelo atleta
+      const byDate = new Map<ISODate, Session>();
+      for (const f of fresh) { const cur = byDate.get(f.date); if (!cur || (f.moved && !cur.moved)) byDate.set(f.date, f); }
+      nw.sessions = [...kept, ...[...byDate.values()].filter(f => !kept.some(k => k.date === f.date))].sort((a, b) => (a.date < b.date ? -1 : 1));
     }
     merged.push(nw);
   }

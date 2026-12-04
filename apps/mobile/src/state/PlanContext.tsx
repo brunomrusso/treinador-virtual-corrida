@@ -1,7 +1,7 @@
 import * as Crypto from 'expo-crypto';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  autoAdapt, applyDetraining, applyFitnessEstimate, backfillTerrain, isRun, type Activity, canCloseWeekEarly, closeWeeks, dropTargetRace, extendRolling, createPlan, endInjury, matchActivities, setRealTerrain as setRealTerrainFn, moveSession, recordTest, removeRace as removeRaceFn, saveRace as saveRaceFn, registerInjury, setSessionStatus, setSessionTerrain, toISO, updateProfile,
+  autoAdapt, applyDetraining, restoreLostMoved, applyFitnessEstimate, backfillTerrain, isRun, type Activity, canCloseWeekEarly, closeWeeks, dropTargetRace, extendRolling, createPlan, endInjury, matchActivities, setRealTerrain as setRealTerrainFn, moveSession, recordTest, removeRace as removeRaceFn, saveRace as saveRaceFn, registerInjury, setSessionStatus, setSessionTerrain, toISO, updateProfile,
   type AthleteProfile, type DoneDetails, type PlanState, type Severity, type Terrain, type Race, type TestInput, type TestKind,
 } from '@tvc/engine';
 import { archiveActivePlan, loadActivePlan, PlanConflictError, recordInjury, savePlan } from '../lib/planRepo';
@@ -111,7 +111,7 @@ export function PlanProvider({ children }: { children: ReactNode }) {
       const closed = closeWeeks(stored.state, today, new Date().getHours());
       // Manutenção: estende o horizonte quando faltar pouco
       // Manutenção estende o horizonte; planos antigos de quem voltou de pausa ganham os ritmos descontados (uma vez)
-      const { state, adapted } = { state: applyDetraining(extendRolling(closed.state, today), today), adapted: closed.adapted };
+      const { state, adapted } = { state: restoreLostMoved(applyDetraining(extendRolling(closed.state, today), today), today), adapted: closed.adapted };
       if (state !== stored.state) await commit(state, stored.state).catch(() => {});
       else setPlan(state);
       if (adapted) notify('Plano readaptado', state.log[0]?.text ?? '');

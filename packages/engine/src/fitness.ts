@@ -1,9 +1,10 @@
-import type { AthleteProfile, ISODate, PlanState, ZoneSettings } from './types.ts';
+import type { AthleteProfile, ISODate, PlanState, Session, ZoneSettings } from './types.ts';
 import type { Activity } from './activities.ts';
 import { addDays, fmtShort } from './dates.ts';
 import { athleteModel, detrainFactor } from './model.ts';
 import { fmtTime, paceAt, predictTime } from './pace.ts';
-import { regenerate } from './plan.ts';
+import { currentWeek, regenerate } from './plan.ts';
+import { generateWeeks } from './generate.ts';
 
 const LEVEL_NAME = { ini: 'iniciante', int: 'intermediário', adv: 'avançado' } as const;
 const fmtPace = (v: number) => { const mm = Math.floor(v), ss = Math.round((v - mm) * 60); return ss === 60 ? `${mm + 1}:00` : `${mm}:${String(ss).padStart(2, '0')}`; };
@@ -82,4 +83,32 @@ export function applyDetraining(st: PlanState, today: ISODate): PlanState {
   const m = athleteModel(p), before = paceAt(m.baseVdot, 0.88);
   const months = Number(p.monthsOff) || 0;
   return regenerate({ ...st, profile: { ...p, detrainNoted: true } }, today, { kind: 'adapted', text: `Ritmos ajustados à sua pausa de ${months} ${months === 1 ? 'mês' : 'meses'}: limiar de ${fmtPace(before)} para ${fmtPace(m.paces.T)}/km, treinos leves mais folgados. O teste de avaliação recalibra quando você fizer.` });
+}
+
+/**
+ * Conserto único: o ajuste da pausa (versão de 04/12/2026) podia apagar um treino da semana atual
+ * que tinha sido mudado para um dia ainda por vir. Recoloca o treino que falta, hoje se o dia estiver livre.
+ */
+export function restoreLostMoved(st: PlanState, today: ISODate): PlanState {
+  if (st.profile.movesRepaired) return st;
+  const profile = { ...st.profile, movesRepaired: true };
+  const wk = currentWeek(st, today);
+  const hit = wk && st.log.some(l => l.date >= wk.start && l.text.startsWith('Ritmos ajustados à sua pausa'));
+  if (!wk || !hit) return { ...st, profile };
+  const gen = generateWeeks(st.profile, { planStart: st.planStart, from: wk.start, startVolume: wk.target, injury: st.injury, revision: st.revision, races: st.races }).weeks[0];
+  if (!gen || gen.start !== wk.start) return { ...st, profile };
+  // quantos treinos de cada tipo faltam na semana em relação ao que o plano gera
+  const missing = new Map<string, number>();
+  for (const g of gen.sessions) missing.set(g.type, (missing.get(g.type) ?? 0) + 1);
+  for (const s of wk.sessions) missing.set(s.type, (missing.get(s.type) ?? 0) - 1);
+  const add: Session[] = [];
+  for (const g of gen.sessions) {
+    if ((missing.get(g.type) ?? 0) <= 0 || g.date >= today || g.type === 'race' || wk.sessions.some(s => s.date === g.date)) continue;
+    missing.set(g.type, (missing.get(g.type) ?? 0) - 1);
+    const free = !wk.sessions.some(s => s.date === today) && !add.some(a => a.date === today);
+    add.push({ ...g, id: `${g.id}-r`, date: free ? today : g.date, moved: free || undefined });
+  }
+  if (!add.length) return { ...st, profile };
+  const weeks = st.weeks.map(w => (w.start !== wk.start ? w : { ...w, sessions: [...w.sessions, ...add].sort((a, b) => (a.date < b.date ? -1 : 1)) }));
+  return { ...st, profile, weeks, log: [{ date: today, kind: 'info', text: 'Recolocamos na semana um treino que tinha sumido ao ajustar os ritmos da pausa. Desculpe pelo susto.' }, ...st.log] };
 }

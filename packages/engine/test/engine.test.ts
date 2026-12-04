@@ -786,3 +786,30 @@ test('nível: pausa desconta os ritmos até um teste; origem do limiar; estimati
     assert.equal(stravaFitnessSuggestion(applied, acts, TODAY), null, 'depois de aplicar, não sugere de novo');
   }
 });
+
+import { restoreLostMoved, regenerate as regen, weekEnd as wEnd } from '../src/index.ts';
+
+test('regenerar no meio da semana mantém o treino mudado de dia; conserto recoloca o que sumiu', () => {
+  const back: AthleteProfile = { ...half, level: 'adv', recentTime: undefined, recentDist: undefined, monthsOff: 3, pastWeeklyKm: 60, weeklyKm: 20 };
+  const st = createPlan(back, TODAY);
+  const w = st.weeks[2];
+  const days = Array.from({ length: 7 }, (_, i) => addDays(w.start, i));
+  const s = w.sessions.find(x => x.type !== 'long' && days.some(d => d > x.date && !w.sessions.some(y => y.date === d)))!;
+  assert.ok(s, 'semana com um dia livre depois de um treino');
+  const free = days.find(d => d > s.date && !w.sessions.some(y => y.date === d))!;
+  const moved = moveSession(st, s.id, free).state;
+  const n = moved.weeks[2].sessions.length;
+  // regenera no dia livre (o dia original já passou): o treino continua lá
+  const r = regen(moved, free, { kind: 'adapted', text: 'Ritmos ajustados à sua pausa de 3 meses: teste' });
+  const wk = r.weeks.find(x => x.start === w.start)!;
+  assert.ok(wk.sessions.some(x => x.date === free && x.type === s.type), 'treino mudado de dia não some');
+  assert.equal(wk.sessions.length, n);
+  // estado quebrado pela versão antiga: sem o treino; o conserto recoloca hoje, uma vez só
+  const broken = { ...r, weeks: r.weeks.map(x => (x.start !== w.start ? x : { ...x, sessions: x.sessions.filter(y => y.date !== free) })) };
+  const fixed = restoreLostMoved(broken, free);
+  const fw = fixed.weeks.find(x => x.start === w.start)!;
+  assert.ok(fw.sessions.some(x => x.date === free && x.type === s.type), 'conserto recoloca o treino');
+  assert.equal(fw.sessions.length, n);
+  assert.equal(restoreLostMoved(fixed, free), fixed, 'roda uma vez só');
+  assert.ok(wEnd(w.start) >= free);
+});

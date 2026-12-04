@@ -71,6 +71,8 @@ export interface AthleteProfile {
   fitnessDate?: ISODate;
   /** A pausa já foi descontada dos ritmos e avisada (planos criados antes do desconto) */
   detrainNoted?: boolean;
+  /** Conserto único de treinos mudados de dia que sumiram (ver restoreLostMoved) */
+  movesRepaired?: boolean;
   /** Manutenção: volume semanal a manter (km) */
   maintainKm?: number;
   raceName?: string;
