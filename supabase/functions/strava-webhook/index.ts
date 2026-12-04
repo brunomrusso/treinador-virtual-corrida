@@ -5,11 +5,13 @@
 // - atleta revogou o acesso (object_type athlete, updates.authorized = "false"): apaga a conexão e as atividades
 // - atividade criada/alterada: busca no Strava e guarda em strava_activities (só corridas, com o trajeto)
 // - atividade apagada: remove de strava_activities
+// - corrida nova (create): notificação no celular dizendo qual treino do plano ela cumpre
 //
 // Segredo necessário: STRAVA_VERIFY_TOKEN (o mesmo texto usado ao criar a inscrição).
 // Também usa STRAVA_CLIENT_ID e STRAVA_CLIENT_SECRET para renovar o acesso do atleta quando expira.
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { sendToUser } from '../_shared/webpush.ts';
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
 
@@ -60,6 +62,33 @@ async function handle(ev: Record<string, any>) {
     polyline: a.map?.summary_polyline || a.map?.polyline || null, updated_at: new Date().toISOString(),
     ...splitsOf(a),
   });
+  if (ev.aspect_type === 'create' && RUN_TYPES.includes(type)) await notifyRun(conn.user_id, a).catch(e => console.error('notify', e));
+}
+
+const fmtKm = (km: number) => String(Math.round(km * 10) / 10).replace('.', ',');
+const fmtPace = (secPerKm: number) => { const m = Math.floor(secPerKm / 60), s = Math.round(secPerKm % 60); return s === 60 ? `${m + 1}:00` : `${m}:${String(s).padStart(2, '0')}`; };
+
+/** Avisa que a corrida chegou e qual treino do dia ela cumpre (o app marca como feito ao abrir). */
+async function notifyRun(userId: string, a: Record<string, any>) {
+  const date = String(a.start_date_local).slice(0, 10);
+  // Só corridas recentes (não avisa ao importar corridas antigas)
+  if (Date.now() - new Date(a.start_date).getTime() > 2 * 86400_000) return;
+  const { data: prefs } = await admin.from('notification_prefs').select('*').eq('user_id', userId).maybeSingle();
+  if (prefs && prefs.strava === false) return;
+  const km = (a.distance ?? 0) / 1000;
+  if (km < 0.5) return;
+  const pace = a.moving_time && km ? ` · ${fmtPace(a.moving_time / km)}/km` : '';
+  const hr = a.has_heartrate && a.average_heartrate ? ` · FC ${Math.round(a.average_heartrate)}` : '';
+  const { data: plan } = await admin.from('plans').select('id').eq('user_id', userId).eq('status', 'active').maybeSingle();
+  const { data: sessions } = plan
+    ? await admin.from('sessions').select('id, title, km, type, status').eq('plan_id', plan.id).eq('date', date).neq('status', 'skipped')
+    : { data: [] as any[] };
+  // O treino do dia mais parecido em distância (de preferência ainda pendente)
+  const s = (sessions ?? []).sort((x: any, y: any) => (x.status === 'pending' ? 0 : 1) - (y.status === 'pending' ? 0 : 1) || Math.abs(Number(x.km) - km) - Math.abs(Number(y.km) - km))[0];
+  const payload = s
+    ? { title: `${s.title} ✓`, body: `${fmtKm(km)} de ${fmtKm(Number(s.km))} km${pace}${hr}. Toque para ver como foi.`, url: `/session/${encodeURIComponent(s.id)}` }
+    : { title: 'Corrida recebida do Strava', body: `${fmtKm(km)} km${pace}${hr}. Não havia treino no plano para hoje; toque para ver no app.`, url: '/' };
+  await sendToUser(admin, userId, { ...payload, tag: `strava-${a.id}` });
 }
 
 /** Parciais por km e voltas do relógio (mesmo formato da função "strava"). */

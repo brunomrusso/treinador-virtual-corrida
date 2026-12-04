@@ -38,6 +38,7 @@ Prioridade de cima para baixo. Atualizado em 01/12/2026.
 - [ ] Lojas: EAS Build (APK Android; TestFlight/iOS exige conta Apple)
 - [ ] Conectar Strava também no app nativo (hoje só pelo site)
 - [x] Aba Evolução: volume feito × planejado, sequência de semanas cumpridas, evolução do limiar nos testes
+- [x] Notificação quando uma corrida chega do Strava (qual treino cumpre, km, ritmo, FC), com opção no Perfil
 - [x] Nível de condicionamento: ritmos descontados pela pausa (até registrar teste/prova), estimativa pelas corridas do Strava (ritmo × FC) e origem do limiar visível na Evolução e nas Zonas
 - [x] Objetivos sem prova: manter o condicionamento (plano contínuo), evoluir numa distância (tomada de tempo), começar a correr (corrida/caminhada até 5 km); cancelar a prova-alvo no meio do ciclo
 - [x] Outros esportes do Strava (musculação, pedal, natação...) aparecem na semana, só para registro

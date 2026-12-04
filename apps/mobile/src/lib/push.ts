@@ -6,7 +6,7 @@ import { isIOS, isStandalone } from './pwa';
  * Notificações pelo navegador (Web Push): funciona no app instalado (Android e iPhone com iOS 16.4+)
  * e no navegador do computador/Android. No iPhone, só com o app adicionado à Tela de Início.
  */
-export interface NotifPrefs { daily: boolean; weekly: boolean; hour: number; minute: number; tz: string }
+export interface NotifPrefs { daily: boolean; weekly: boolean; strava: boolean; hour: number; minute: number; tz: string }
 export type PushSupport = 'ok' | 'ios-install' | 'unsupported';
 
 const web = Platform.OS === 'web' && typeof window !== 'undefined';
@@ -74,7 +74,7 @@ export const sendTestPush = () => call<{ sent: number }>({ action: 'test' });
 
 export async function loadPrefs(): Promise<NotifPrefs | null> {
   const { data } = await supabase.from('notification_prefs').select('*').maybeSingle();
-  return data ? { daily: data.daily, weekly: data.weekly, hour: data.hour, minute: data.minute ?? 0, tz: data.tz } : null;
+  return data ? { daily: data.daily, weekly: data.weekly, strava: data.strava ?? true, hour: data.hour, minute: data.minute ?? 0, tz: data.tz } : null;
 }
 
 export async function savePrefs(p: Partial<NotifPrefs>): Promise<void> {

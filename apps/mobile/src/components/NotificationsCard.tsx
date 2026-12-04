@@ -24,7 +24,7 @@ export function NotificationsCard() {
   if (support === 'unsupported') return null;
 
   const change = async (p: Partial<NotifPrefs>) => {
-    const next = { ...(prefs ?? { daily: true, weekly: true, hour: 7, minute: 0, tz: 'America/Sao_Paulo' }), ...p };
+    const next = { ...(prefs ?? { daily: true, weekly: true, strava: true, hour: 7, minute: 0, tz: 'America/Sao_Paulo' }), ...p };
     setPrefs(next);
     try { await savePrefs(p); } catch (e: any) { notify('Notificações', e?.message ?? 'Não foi possível salvar'); }
   };
@@ -44,7 +44,7 @@ export function NotificationsCard() {
         <T muted size={13}>No iPhone, as notificações funcionam com o Runquivo instalado: no Safari, toque em Compartilhar → Adicionar à Tela de Início e abra o app pelo ícone.</T>
       ) : (
         <>
-          <T muted size={13}>{on ? 'Ativadas neste aparelho.' : 'Receba o lembrete do treino do dia e o resumo da semana.'}</T>
+          <T muted size={13}>{on ? 'Ativadas neste aparelho.' : 'Receba o lembrete do treino do dia, o resumo da semana e o aviso das corridas do Strava.'}</T>
           <Btn label={busy ? 'Aguarde…' : on ? 'Desativar neste aparelho' : 'Ativar notificações'} kind={on ? 'secondary' : 'primary'} disabled={busy || on === null} onPress={toggle} style={{ minHeight: 44 }} />
           {on && prefs ? (
             <View style={{ gap: 12 }}>
@@ -56,6 +56,7 @@ export function NotificationsCard() {
                 </View>
               ) : null}
               <ToggleRow label="Resumo da semana" hint="Domingo, às 19h: treinos e km da semana que começa." value={prefs.weekly} onChange={v => change({ weekly: v })} />
+              <ToggleRow label="Corrida recebida do Strava" hint="Assim que a corrida chega: qual treino ela cumpre, distância e ritmo." value={prefs.strava} onChange={v => change({ strava: v })} />
               <Btn label="Enviar notificação de teste" kind="ghost" onPress={async () => {
                 try { const r = await sendTestPush(); if (!r.sent) notify('Notificações', 'Nenhum aparelho recebeu. Desative e ative de novo.'); }
                 catch (e: any) { notify('Notificações', e?.message ?? 'Falhou'); }
