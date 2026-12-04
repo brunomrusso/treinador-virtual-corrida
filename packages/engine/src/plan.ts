@@ -165,7 +165,34 @@ export function updateProfile(st: PlanState, today: ISODate, profile: AthletePro
 }
 
 /** Semana liberada para o atleta? (semanal: no início da semana; mensal: blocos de 4 semanas) */
-export function isReleased(st: PlanState, w: Week, today: ISODate): boolean { return releaseDate(st, w) <= today; }
+/**
+ * Semana liberada? Na data de liberação (segunda) ou um dia antes, no domingo, se a semana anterior
+ * já foi fechada e avaliada (ver canCloseWeekEarly).
+ */
+export function isReleased(st: PlanState, w: Week, today: ISODate): boolean {
+  const rd = releaseDate(st, w);
+  return rd <= today || (rd === addDays(today, 1) && st.evaluated.includes(addDays(rd, -7)));
+}
+
+/** Hora (local) do domingo a partir da qual a semana pode ser fechada antes da meia-noite. */
+export const EARLY_CLOSE_HOUR = 19;
+
+/**
+ * Domingo à noite (a partir das 19h), a semana atual pode ser fechada antes da hora se nenhum treino
+ * do dia ainda estiver pendente — o longão de domingo feito depois das 19h fecha a semana quando for registrado.
+ * Fechar = avaliar a semana (autoAdapt) e liberar a próxima.
+ */
+export function canCloseWeekEarly(st: PlanState, today: ISODate, hour: number): boolean {
+  if (hour < EARLY_CLOSE_HOUR) return false;
+  const w = currentWeek(st, today);
+  if (!w || weekEnd(w.start) !== today || st.evaluated.includes(w.start)) return false;
+  return !w.sessions.some(s => s.date === today && s.status === 'pending');
+}
+
+/** Fecha a semana antes da hora quando dá (ver canCloseWeekEarly); senão, a avaliação normal de semanas terminadas. */
+export function closeWeeks(st: PlanState, today: ISODate, hour: number): { state: PlanState; adapted: boolean } {
+  return autoAdapt(st, canCloseWeekEarly(st, today, hour) ? addDays(today, 1) : today);
+}
 export function releaseDate(st: PlanState, w: Week): ISODate {
   if (st.profile.release === 'monthly') return addDays(mondayOf(st.planStart), Math.floor(w.i / 4) * 28);
   return w.start;

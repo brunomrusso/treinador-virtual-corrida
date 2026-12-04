@@ -1,7 +1,7 @@
 import * as Crypto from 'expo-crypto';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  autoAdapt, backfillTerrain, createPlan, endInjury, matchActivities, setRealTerrain as setRealTerrainFn, moveSession, recordTest, removeRace as removeRaceFn, saveRace as saveRaceFn, registerInjury, setSessionStatus, setSessionTerrain, toISO, updateProfile,
+  autoAdapt, backfillTerrain, canCloseWeekEarly, closeWeeks, createPlan, endInjury, matchActivities, setRealTerrain as setRealTerrainFn, moveSession, recordTest, removeRace as removeRaceFn, saveRace as saveRaceFn, registerInjury, setSessionStatus, setSessionTerrain, toISO, updateProfile,
   type AthleteProfile, type DoneDetails, type PlanState, type Severity, type Terrain, type Race, type TestInput, type TestKind,
 } from '@tvc/engine';
 import { archiveActivePlan, loadActivePlan, PlanConflictError, recordInjury, savePlan } from '../lib/planRepo';
@@ -74,6 +74,18 @@ export function PlanProvider({ children }: { children: ReactNode }) {
     await job;
   }, []);
 
+  /**
+   * Depois de registrar treino (à mão ou pelo Strava): domingo a partir das 19h, sem treino pendente no dia,
+   * a semana fecha, o plano avalia e a próxima semana é liberada na hora.
+   */
+  const afterChange = useCallback((st: PlanState): PlanState => {
+    const hour = new Date().getHours();
+    if (!canCloseWeekEarly(st, today, hour)) return st;
+    const r = closeWeeks(st, today, hour);
+    notify(r.adapted ? 'Plano readaptado' : 'Semana concluída', r.adapted ? r.state.log[0]?.text ?? '' : 'Sua próxima semana já está liberada na aba Plano.');
+    return r.state;
+  }, [today]);
+
   const reload = useCallback(async () => {
     if (authLoading) return;
     if (!userId) { setPlan(null); planId.current = null; savedRef.current = null; setLoading(false); setLoadedFor(null); return; }
@@ -84,7 +96,7 @@ export function PlanProvider({ children }: { children: ReactNode }) {
       planId.current = stored.id;
       baseRef.current = stored.updatedAt;
       savedRef.current = stored.state;
-      const { state, adapted } = autoAdapt(stored.state, today);
+      const { state, adapted } = closeWeeks(stored.state, today, new Date().getHours());
       if (state !== stored.state) await commit(state, stored.state).catch(() => {});
       else setPlan(state);
       if (adapted) notify('Plano readaptado', state.log[0]?.text ?? '');
@@ -109,7 +121,8 @@ export function PlanProvider({ children }: { children: ReactNode }) {
       }
       const latest = planRef.current ?? current;
       const r = matchActivities(backfillTerrain(latest, acts), acts, today);
-      if (r.state !== latest) await commit(r.state, latest);
+      const closed = afterChange(r.state);
+      if (closed !== latest) await commit(closed, latest);
       setStrava(await stravaStatus());
       if (!opts?.silent) notify('Strava sincronizado', r.matched.length ? `${r.matched.length} treino(s) marcado(s) como feito(s).` : 'Nenhuma corrida nova para marcar.');
       return r.matched.length;
@@ -143,7 +156,7 @@ export function PlanProvider({ children }: { children: ReactNode }) {
       savedRef.current = null;
       await commit(createPlan(p, today), null);
     },
-    setStatus: async (id, status, extra) => { if (plan) await commit(setSessionStatus(plan, id, status, extra), plan); },
+    setStatus: async (id, status, extra) => { if (plan) await commit(afterChange(setSessionStatus(plan, id, status, extra)), plan); },
     move: async (id, toDate) => {
       if (!plan) return null;
       const r = moveSession(plan, id, toDate);

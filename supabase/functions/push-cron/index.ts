@@ -1,7 +1,7 @@
 // Edge Function "push-cron": chamada a cada 15 minutos pelo agendador do banco (pg_cron), com o segredo da tabela push_config.
 // Para cada usuário com notificações, no horário local dele:
 //   - lembrete do treino do dia (se houver treino pendente hoje);
-//   - domingo às 19h: resumo da semana que começa (treinos e km).
+//   - domingo às 19h: resumo da semana que começa (treinos e km) — ou, se ainda há treino hoje, o aviso de que falta ele.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { sendToUser } from '../_shared/webpush.ts';
 
@@ -42,13 +42,19 @@ Deno.serve(async req => {
       }
 
       if (p.weekly && now.dow === 0 && now.hour === WEEKLY_HOUR && now.slot === 0 && p.last_weekly !== now.date) {
-        const from = addDays(now.date, 1), to = addDays(now.date, 7);
-        const { data: week } = await admin.from('sessions').select('km, type').eq('plan_id', plan.id).gte('date', from).lte('date', to);
-        if (week?.length) {
-          const km = week.reduce((a, x) => a + Number(x.km), 0);
-          const races = week.filter(x => x.type === 'race').length;
-          const body = `${week.length} treino${week.length > 1 ? 's' : ''} · ${fmtKm(km)} km${races ? ' · tem prova nesta semana!' : ''}. Confira o plano.`;
-          sent += await sendToUser(admin, p.user_id, { title: 'Sua semana', body, url: '/plan', tag: `weekly-${now.date}` });
+        // Ainda tem treino hoje (ex.: longão no fim do dia)? A semana nova só aparece depois dele.
+        const { data: left } = await admin.from('sessions').select('title, km').eq('plan_id', plan.id).eq('date', now.date).eq('status', 'pending').limit(1).maybeSingle();
+        if (left) {
+          sent += await sendToUser(admin, p.user_id, { title: 'Falta um treino', body: `${left.title} de hoje (${fmtKm(Number(left.km))} km). Assim que você concluir, a próxima semana é liberada.`, url: '/', tag: `weekly-${now.date}` });
+        } else {
+          const from = addDays(now.date, 1), to = addDays(now.date, 7);
+          const { data: week } = await admin.from('sessions').select('km, type').eq('plan_id', plan.id).gte('date', from).lte('date', to);
+          if (week?.length) {
+            const km = week.reduce((a, x) => a + Number(x.km), 0);
+            const races = week.filter(x => x.type === 'race').length;
+            const body = `${week.length} treino${week.length > 1 ? 's' : ''} · ${fmtKm(km)} km${races ? ' · tem prova nesta semana!' : ''}. Já está liberada no app.`;
+            sent += await sendToUser(admin, p.user_id, { title: 'Sua semana', body, url: '/plan', tag: `weekly-${now.date}` });
+          }
         }
         await admin.from('notification_prefs').update({ last_weekly: now.date }).eq('user_id', p.user_id);
       }

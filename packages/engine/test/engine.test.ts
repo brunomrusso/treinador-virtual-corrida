@@ -665,3 +665,23 @@ test('mapa: ritmo por ponto, percentis e trechos das voltas', () => {
   assert.equal(percentile([3, null, 1, 2], 0), 1); assert.equal(percentile([3, 1, 2], 1), 3); assert.equal(percentile([], 0.5), null);
   assert.deepEqual(splitRanges([{ km: 1, sec: 300, elev: 0, hr: null }, { km: 0.5, sec: 150, elev: 0, hr: null }]), [{ from: 0, to: 1 }, { from: 1, to: 1.5 }]);
 });
+
+import { canCloseWeekEarly, closeWeeks, isReleased as released } from '../src/index.ts';
+
+test('domingo 19h: fecha a semana e libera a próxima só sem treino pendente no dia', () => {
+  let st = createPlan({ ...half, availDays: [0, 2, 4, 6], longDay: 6 }, TODAY);
+  const w0 = st.weeks[0], sunday = addDays(w0.start, 6), next = st.weeks[1];
+  for (const s of w0.sessions.filter(s => s.date < sunday)) st = setSessionStatus(st, s.id, 'done', { realKm: s.km });
+  const sundayRun = w0.sessions.find(s => s.date === sunday)!;
+  assert.ok(sundayRun, 'tem treino no domingo');
+  assert.equal(canCloseWeekEarly(st, sunday, 18), false, 'antes das 19h');
+  assert.equal(canCloseWeekEarly(st, sunday, 20), false, 'longão de domingo ainda pendente');
+  assert.equal(released(st, next, sunday), false);
+  st = setSessionStatus(st, sundayRun.id, 'done', { realKm: sundayRun.km });
+  assert.equal(canCloseWeekEarly(st, sunday, 21), true);
+  const r = closeWeeks(st, sunday, 21);
+  assert.ok(r.state.evaluated.includes(w0.start));
+  assert.equal(released(r.state, r.state.weeks[1], sunday), true, 'próxima semana liberada no domingo à noite');
+  assert.equal(canCloseWeekEarly(r.state, sunday, 22), false, 'já fechada');
+  assert.equal(closeWeeks(st, sunday, 10).state.evaluated.includes(w0.start), false, 'de manhã não fecha');
+});

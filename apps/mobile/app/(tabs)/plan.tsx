@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { athleteModel, currentWeek, fmtShort, isReleased, PHASES, planStats, releaseDate } from '@tvc/engine';
+import { addDays, athleteModel, currentWeek, fmtShort, isReleased, PHASES, planStats, releaseDate } from '@tvc/engine';
 import { VolumeBars } from '../../src/components/Charts';
 import { Icon } from '../../src/components/Icon';
 import { SessionRow } from '../../src/components/SessionRow';
@@ -58,7 +58,7 @@ export default function PlanScreen() {
             <Icon name="lock" size={18} color={c.muted} />
             <View style={{ flex: 1 }}>
               <T weight="semi" size={14}>Semana {w.i + 1} · {PHASES[w.phase]}</T>
-              <T muted size={12}>Libera em {fmtShort(releaseDate(plan, w))} · ajustada ao que você fizer</T>
+              <T muted size={12}>Libera domingo ({fmtShort(addDays(releaseDate(plan, w), -1))}) às 19h, ou assim que você concluir o último treino da semana · ajustada ao que você fizer</T>
             </View>
             <T muted size={13}>{w.target} km</T>
           </View>
