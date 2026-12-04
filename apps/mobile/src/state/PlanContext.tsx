@@ -1,7 +1,7 @@
 import * as Crypto from 'expo-crypto';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  autoAdapt, backfillTerrain, isRun, type Activity, canCloseWeekEarly, closeWeeks, dropTargetRace, extendRolling, createPlan, endInjury, matchActivities, setRealTerrain as setRealTerrainFn, moveSession, recordTest, removeRace as removeRaceFn, saveRace as saveRaceFn, registerInjury, setSessionStatus, setSessionTerrain, toISO, updateProfile,
+  autoAdapt, applyDetraining, applyFitnessEstimate, backfillTerrain, isRun, type Activity, canCloseWeekEarly, closeWeeks, dropTargetRace, extendRolling, createPlan, endInjury, matchActivities, setRealTerrain as setRealTerrainFn, moveSession, recordTest, removeRace as removeRaceFn, saveRace as saveRaceFn, registerInjury, setSessionStatus, setSessionTerrain, toISO, updateProfile,
   type AthleteProfile, type DoneDetails, type PlanState, type Severity, type Terrain, type Race, type TestInput, type TestKind,
 } from '@tvc/engine';
 import { archiveActivePlan, loadActivePlan, PlanConflictError, recordInjury, savePlan } from '../lib/planRepo';
@@ -18,6 +18,10 @@ interface PlanValue {
   strava: StravaStatus | null;
   /** Outros esportes vindos do Strava (não entram no plano) */
   others: Activity[];
+  /** Corridas do Strava carregadas (estimativa de nível) */
+  runs: Activity[];
+  /** Usa o nível estimado pelas corridas do Strava */
+  applyStravaFitness: (vdot: number) => Promise<void>;
   syncStrava: (opts?: { silent?: boolean; lastSyncAt?: string | null }) => Promise<number>;
   finishStravaConnect: (code: string, scope?: string) => Promise<void>;
   disconnectStrava: () => Promise<void>;
@@ -48,6 +52,8 @@ export function PlanProvider({ children }: { children: ReactNode }) {
   const [strava, setStrava] = useState<StravaStatus | null>(null);
   // Outros esportes do Strava (musculação, pedal...): só para mostrar na semana
   const [others, setOthers] = useState<Activity[]>([]);
+  // Corridas do Strava (para estimar o nível pela FC × ritmo)
+  const [runs, setRuns] = useState<Activity[]>([]);
   const planRef = useRef<PlanState | null>(null);
   planRef.current = plan;
   const planId = useRef<string | null>(null);
@@ -104,7 +110,8 @@ export function PlanProvider({ children }: { children: ReactNode }) {
       savedRef.current = stored.state;
       const closed = closeWeeks(stored.state, today, new Date().getHours());
       // Manutenção: estende o horizonte quando faltar pouco
-      const { state, adapted } = { state: extendRolling(closed.state, today), adapted: closed.adapted };
+      // Manutenção estende o horizonte; planos antigos de quem voltou de pausa ganham os ritmos descontados (uma vez)
+      const { state, adapted } = { state: applyDetraining(extendRolling(closed.state, today), today), adapted: closed.adapted };
       if (state !== stored.state) await commit(state, stored.state).catch(() => {});
       else setPlan(state);
       if (adapted) notify('Plano readaptado', state.log[0]?.text ?? '');
@@ -128,6 +135,7 @@ export function PlanProvider({ children }: { children: ReactNode }) {
         try { acts = await stravaSync(current.planStart); } catch (e) { if (!opts?.silent) throw e; } // em silêncio, fica com o que já está no banco
       }
       setOthers(acts.filter(a => !isRun(a)));
+      setRuns(acts.filter(isRun));
       const latest = planRef.current ?? current;
       const r = matchActivities(backfillTerrain(latest, acts), acts, today);
       const closed = afterChange(r.state);
@@ -158,6 +166,8 @@ export function PlanProvider({ children }: { children: ReactNode }) {
       await syncStrava();
     },
     others,
+    runs,
+    applyStravaFitness: async vdot => { if (plan) { const next = applyFitnessEstimate(plan, today, vdot); await commit(next, plan); notify('Ritmos atualizados', next.log[0]?.text ?? ''); } },
     disconnectStrava: async () => { await stravaDisconnect(); setStrava({ connected: false, athleteName: null, lastSyncAt: null }); },
     create: async p => {
       await archiveActivePlan();

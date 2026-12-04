@@ -18,7 +18,7 @@ export const PHASES = ['Base', 'Construção', 'Específico', 'Polimento'] as co
 
 export interface Paces { E: [number, number]; M: number; T: number; I: number; R: number; P: number }
 export interface AthleteModel {
-  vdot: number; trail: boolean; raceKm: number; dplus: number; effortKm: number; ref: Ref;
+  vdot: number; baseVdot: number; detrain: number; trail: boolean; raceKm: number; dplus: number; effortKm: number; ref: Ref;
   predicted: number; goalMin: number | null; paces: Paces; peak: number; maxLong: number;
   taper: number; minWeeks: number; growth: number; dplusPerKm: number;
   /** Corredor com histórico voltando de pausa: começa baixo e sobe mais rápido até perto do volume habitual */
@@ -28,9 +28,18 @@ export interface AthleteModel {
   startVolume: number;
 }
 
+/** Quanto do condicionamento sobra depois da pausa (1 = nada a descontar). */
+export function detrainFactor(p: AthleteProfile): number {
+  const months = Number(p.monthsOff) || 0;
+  return months > 0 && !p.fitnessDate ? Math.max(0.85, 1 - 0.03 * months) : 1;
+}
+
 export function athleteModel(p: AthleteProfile): AthleteModel {
   const rt = parseTime(p.recentTime), rd = Number(p.recentDist);
-  const vdot = rt && rd ? clamp(vdotFrom(rd, rt), 22, 80) : DEFAULT_VDOT[p.level];
+  const baseVdot = rt && rd ? clamp(vdotFrom(rd, rt), 22, 80) : DEFAULT_VDOT[p.level];
+  // Pausa: ~3% de condicionamento a menos por mês parado (até 15%), até registrar um teste/prova depois da volta
+  const detrain = detrainFactor(p);
+  const vdot = Math.round(baseVdot * detrain * 10) / 10;
   const trail = p.mode === 'trail';
   const raceKm = trail ? Number(p.trailKm) : Number(p.goalDist);
   const dplus = trail ? Number(p.trailDplus) || 0 : 0;
@@ -66,7 +75,7 @@ export function athleteModel(p: AthleteProfile): AthleteModel {
   const longestEver = Number(p.longestEverKm) || 0;
   const longStart = Math.max(Number(p.longestKm) || 0, startVolume * 0.35, returning ? Math.min(longestEver, maxLong) * 0.45 : 0, 4);
   return {
-    vdot, trail, raceKm, dplus, effortKm, ref, predicted, goalMin, paces, peak, maxLong, taper, minWeeks, growth, dplusPerKm: raceKm ? dplus / raceKm : 0,
+    vdot, baseVdot, detrain, trail, raceKm, dplus, effortKm, ref, predicted, goalMin, paces, peak, maxLong, taper, minWeeks, growth, dplusPerKm: raceKm ? dplus / raceKm : 0,
     returning, returnGrowth: months > 6 ? 0.12 : 0.15, returnTarget: past * 0.8, minStep: returning ? 3 : 1.5,
     longStart, longStep: returning || experienced ? 2.5 : 1.5, startVolume,
   };
@@ -87,6 +96,7 @@ export function planWarnings(p: AthleteProfile, m: AthleteModel, start: ISODate)
     const pred = predictTime(m.vdot, m.raceKm), gap = 1 - m.goalMin / pred;
     if (gap > 0.07) w.push(`Sua meta é ${Math.round(gap * 100)}% mais rápida que a previsão pelo seu histórico (${fmtTime(pred)}). O plano usa a meta como ritmo de prova, mas os treinos-base usam seu nível atual.`);
   }
+  if (m.detrain < 1) w.push(`Ritmos descontados pela pausa de ${Number(p.monthsOff)} ${Number(p.monthsOff) === 1 ? 'mês' : 'meses'} (cerca de ${Math.round((1 - m.detrain) * 100)}% mais leves). O teste de avaliação recalibra quando você fizer.`);
   if (m.returning) w.push(`Retomada: como você já tem base, o plano recomeça em ~${Math.round(m.startVolume)} km/semana e sobe mais rápido nas primeiras semanas, até perto do seu volume habitual. Se sentir dor ou cansaço fora do normal, segure a progressão.`);
   if (m.trail && p.trailDays && !p.trailDays.includes(p.longDay)) w.push('Seu longão cai num dia sem acesso à trilha. Dá para fazer na esteira ou na rua, mas, se puder, faça o longão no dia em que vai à trilha: é o treino que mais se beneficia do terreno.');
   if (m.trail && p.trailDays && p.trailDays.length === 0 && !p.treadmill) w.push('Sem trilha nem esteira, as subidas virão de ladeiras e escadarias. Funciona, mas tente ao menos um treino por mês em trilha antes da prova.');

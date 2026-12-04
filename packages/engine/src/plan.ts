@@ -17,7 +17,9 @@ export function createPlan(profile: AthleteProfile, today: ISODate): PlanState {
   const longMax = Math.max(0, ...weeks.flatMap(w => w.sessions).filter(s => s.type === 'long').map(s => s.km));
   if ((model.trail || model.raceKm >= 21) && longMax < model.raceKm * 0.55)
     warnings.push(`Com seu volume atual e o tempo até a prova, o maior longão previsto é ${longMax} km. Dá para completar, mas com pouca margem: se puder, escolha uma prova mais adiante.`);
-  return { profile, planStart: today, revision: 0, weeks, log: [{ date: today, kind: 'created', text: 'Plano criado.' }], evaluated: [], injury: null, warnings };
+  // plano novo já nasce com a pausa descontada nos ritmos (não precisa do ajuste de planos antigos)
+  const prof = model.detrain < 1 ? { ...profile, detrainNoted: true } : profile;
+  return { profile: prof, planStart: today, revision: 0, weeks, log: [{ date: today, kind: 'created', text: 'Plano criado.' }], evaluated: [], injury: null, warnings };
 }
 
 /**
@@ -229,7 +231,8 @@ export function recordTest(st: PlanState, kind: TestKind, input: TestInput, toda
   const zones: ZoneSettings | undefined = kind === '30min' && input.avgHr && z?.hrSource !== 'lab'
     ? { ...(z ?? { guide: st.profile.mode === 'trail' ? 'rpe' : 'pace' }), hrSource: 'field', lthr: input.avgHr }
     : z;
-  const profile: AthleteProfile = { ...st.profile, recentDist: Math.round(input.km * 100) / 100, recentTime: fmtTime(input.minutes), zones };
+  const profile: AthleteProfile = { ...st.profile, recentDist: Math.round(input.km * 100) / 100, recentTime: fmtTime(input.minutes), zones,
+    fitnessSource: kind === 'race' ? 'race' : 'test', fitnessDate: today };
   const label = kind === '30min' ? 'Teste de 30 min' : kind === 'race' ? `Prova de ${input.km} km` : `Teste de ${kind === '5k' ? 5 : 3} km`;
   const fmt = (v: number) => { const mm = Math.floor(v), ss = Math.round((v - mm) * 60); return `${mm}:${String(ss).padStart(2, '0')}`; };
   return regenerate({ ...st, profile, tests }, today, { kind: 'adapted', text: `${label}: seu ritmo de limiar foi de ${fmt(pv.beforeT)} para ${fmt(pv.afterT)}/km${zones?.lthr && kind === '30min' && input.avgHr ? ` e sua FC de limiar ficou em ${input.avgHr} bpm` : ''}. Ritmos e zonas atualizados nos próximos treinos.` });

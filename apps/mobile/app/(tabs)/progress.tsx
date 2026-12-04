@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 import { fmtDuration, fmtPace, fmtShort, progress, type TestKind } from '@tvc/engine';
 import { DoneVsPlannedBars } from '../../src/components/Charts';
+import { FitnessSource } from '../../src/components/FitnessSource';
 import { Card, Display, Row, Screen, StatGrid, T, PageHeader } from '../../src/components/ui';
 import { usePlan } from '../../src/state/PlanContext';
 import { c } from '../../src/theme';
@@ -69,6 +70,7 @@ export default function ProgressScreen() {
           <Display size={17}>Limiar</Display>
           <T size={13}><T weight="semi" size={13}>{fmtPace(pr.thresholdPace)}/km</T> <T muted size={13}>hoje</T></T>
         </Row>
+        <FitnessSource />
         {pr.tests.length ? pr.tests.map((t, i) => {
           const prev = pr.tests[i - 1];
           const diff = prev ? Math.round((prev.thresholdPace - t.thresholdPace) * 60) : null;

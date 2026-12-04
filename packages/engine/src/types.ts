@@ -66,6 +66,11 @@ export interface AthleteProfile {
   trailDplus?: number;
   /** Objetivo (ausente = prova-alvo) */
   goal?: Goal;
+  /** De onde veio a marca usada nos ritmos (recentTime/recentDist) e quando: depois disso, a pausa não desconta mais */
+  fitnessSource?: 'test' | 'race' | 'strava';
+  fitnessDate?: ISODate;
+  /** A pausa já foi descontada dos ritmos e avisada (planos criados antes do desconto) */
+  detrainNoted?: boolean;
   /** Manutenção: volume semanal a manter (km) */
   maintainKm?: number;
   raceName?: string;

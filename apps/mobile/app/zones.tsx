@@ -5,6 +5,7 @@ import {
   athleteModel, fmtPace, hrZones, paceZones, parseTime, ZONE_RPE,
   type AthleteProfile, type Guide, type HrSource, type ZoneSettings,
 } from '@tvc/engine';
+import { FitnessSource } from '../src/components/FitnessSource';
 import { Btn, Card, Choice, Display, Field, FieldRow, IconBtn, Label, Notice, Row, Screen, Segmented, T } from '../src/components/ui';
 import { usePlan } from '../src/state/PlanContext';
 import { c, f } from '../src/theme';
@@ -101,6 +102,7 @@ export default function ZonesScreen() {
 
       <Card>
         <Display size={17}>Suas zonas</Display>
+        <FitnessSource />
         {pz.map((z, i) => (
           <Row key={z.zone} style={{ paddingVertical: 6, borderTopWidth: i ? 1 : 0, borderTopColor: c.lineSoft }}>
             <View style={{ width: 34, height: 26, borderRadius: 8, backgroundColor: ZONE_COLORS[i], alignItems: 'center', justifyContent: 'center' }}>

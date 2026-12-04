@@ -750,3 +750,39 @@ test('outros esportes: aparecem à parte e não marcam treino de corrida', () =>
   const r = matchActs(st, [a({ id: 9, sportType: 'WeightTraining', date: all(st)[0].date })], all(st)[0].date);
   assert.equal(r.matched.length, 0, 'musculação não marca treino de corrida');
 });
+
+import { athleteModel as model, applyDetraining, estimateVdotFromRuns, fitnessLabel, applyFitnessEstimate, stravaFitnessSuggestion } from '../src/index.ts';
+
+test('nível: pausa desconta os ritmos até um teste; origem do limiar; estimativa pelo Strava', () => {
+  const back: AthleteProfile = { ...half, level: 'adv', recentTime: undefined, recentDist: undefined, monthsOff: 3, pastWeeklyKm: 60, weeklyKm: 10 };
+  const m = model(back);
+  assert.equal(m.baseVdot, 50); assert.ok(Math.abs(m.vdot - 45.5) < 0.01, '3 meses: 9% a menos');
+  assert.ok(m.paces.T > model({ ...back, monthsOff: 0 }).paces.T, 'limiar mais lento depois da pausa');
+  assert.equal(model({ ...back, monthsOff: 12 }).detrain, 0.85, 'limite de 15%');
+  assert.match(fitnessLabel(back).text, /Estimado pelo nível \(avançado\) · descontada a pausa de 3 meses/);
+  const st = createPlan(back, TODAY);
+  assert.equal(st.profile.detrainNoted, true, 'plano novo já nasce descontado');
+  assert.equal(applyDetraining(st, TODAY), st);
+  // plano antigo (sem o aviso): ajusta uma vez
+  const old = { ...st, profile: { ...st.profile, detrainNoted: undefined } };
+  const adj = applyDetraining(old, TODAY);
+  assert.ok(adj.profile.detrainNoted && adj.log[0].text.startsWith('Ritmos ajustados à sua pausa'));
+  // teste depois da volta: a pausa não desconta mais
+  const tested = recordTestFn(adj, '3k', { km: 3, minutes: 12.5 }, addDays(TODAY, 21), true);
+  assert.equal(model(tested.profile).detrain, 1);
+  assert.match(fitnessLabel(tested.profile).text, /^Do teste de avaliação/);
+  // Strava: corridas com FC → VDOT
+  const zones = { guide: 'hr' as const, maxHr: 185 };
+  const run = (i: number, km: number, min: number, hr: number) => ({ id: i, date: addDays(TODAY, -i), sportType: 'Run', km, movingMin: min, elevGain: 20, avgHr: hr, hasGps: true });
+  const acts = [run(1, 8, 44, 150), run(3, 10, 54, 152), run(5, 6, 33, 148), run(8, 12, 66, 155)];
+  const est = estimateVdotFromRuns(acts, zones, TODAY)!;
+  assert.ok(est && est.runs === 4 && est.vdot > 35 && est.vdot < 55, `vdot ${est?.vdot}`);
+  assert.equal(estimateVdotFromRuns(acts, { guide: 'hr' }, TODAY), null, 'sem FC máxima não estima');
+  const withZones = { ...st, profile: { ...st.profile, zones } };
+  const sug = stravaFitnessSuggestion(withZones, acts, TODAY);
+  if (sug) {
+    const applied = applyFitnessEstimate(withZones, TODAY, sug.vdot);
+    assert.match(fitnessLabel(applied.profile).text, /Strava/);
+    assert.equal(stravaFitnessSuggestion(applied, acts, TODAY), null, 'depois de aplicar, não sugere de novo');
+  }
+});
