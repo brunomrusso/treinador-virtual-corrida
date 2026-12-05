@@ -256,6 +256,18 @@ function PriorityBadge({ p }: { p: 'A' | 'B' | 'C' }) {
 const SORTS: [ResultSort, string][] = [['recent', 'Recentes'], ['best', 'Melhores'], ['longest', 'Mais longas'], ['oldest', 'Antigas']];
 const MEDAL = { 1: '#F5C542', 2: '#C9D1DB', 3: '#D08A4E' } as const;
 
+/** Distância da prova num círculo; com medalha (1º, 2º, 3º da categoria), o círculo ganha a cor dela */
+function DistBadge({ label, medal }: { label: string; medal?: 1 | 2 | 3 }) {
+  return (
+    <View accessibilityLabel={medal ? `${label}, ${medal}º melhor tempo` : label}
+      style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center',
+        backgroundColor: medal ? MEDAL[medal] : 'transparent', borderWidth: medal ? 0 : 1.5, borderColor: c.line }}>
+      <Text style={{ fontFamily: f.display, fontSize: label.length > 3 ? 11 : 13, color: medal ? '#14161A' : c.muted, letterSpacing: -0.2 }}>{label}</Text>
+      {medal ? <Text style={{ fontFamily: f.semi, fontSize: 8, color: '#14161A', marginTop: -1 }}>{medal}º</Text> : null}
+    </View>
+  );
+}
+
 /** Medalha: 1º, 2º ou 3º melhor da categoria */
 function Medal({ n }: { n: 1 | 2 | 3 }) {
   return (
@@ -319,18 +331,13 @@ function History({ results, medals, onAdd }: { results: RaceResult[]; medals: Ma
           {yearHead ? <Text style={{ fontFamily: f.display, fontSize: 15, color: c.muted, marginTop: idx ? 8 : 0 }}>{r.date.slice(0, 4)}</Text> : null}
           <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/race-result', params: { id: r.id } })}>
             <Card style={{ paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <View style={{ width: 40, alignItems: 'center' }}>
-                <Text style={{ fontFamily: f.semi, fontSize: 11, color: c.muted }}>{RACE_CATEGORIES.find(x => x.id === raceCategory(r))!.label}</Text>
-              </View>
+              <DistBadge label={RACE_CATEGORIES.find(x => x.id === raceCategory(r))!.label} medal={medal} />
               <View style={{ flex: 1, gap: 2 }}>
                 <T weight="semi" numberOfLines={2}>{r.name}</T>
                 <T muted size={12} numberOfLines={1}>{r.date.slice(8, 10)}/{r.date.slice(5, 7)}/{r.date.slice(2, 4)} · {n1(r.km)} km{r.dplus ? ` · ${r.dplus.toLocaleString('pt-BR')} m D+` : ''}{where ? ` · ${where}` : ''}</T>
               </View>
               <View style={{ alignItems: 'flex-end', gap: 2 }}>
-                <Row style={{ gap: 6 }}>
-                  {medal ? <Medal n={medal} /> : null}
-                  <Text style={{ fontFamily: f.display, fontSize: 16, color: c.ink }}>{r.timeSec ? fmtRaceTime(r.timeSec) : '—'}</Text>
-                </Row>
+                <Text style={{ fontFamily: f.display, fontSize: 16, color: c.ink }}>{r.timeSec ? fmtRaceTime(r.timeSec) : '—'}</Text>
                 {pace ? <T muted size={11}>{pace}/km</T> : null}
               </View>
             </Card>

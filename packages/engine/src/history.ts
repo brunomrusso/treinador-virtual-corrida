@@ -212,7 +212,7 @@ export function progression(results: RaceResult[], cat: RaceCategory) {
     .map(r => { const s = raceScore(r)!; const pr = s < best; if (pr) best = s; return { id: r.id, date: r.date, name: r.name, score: s, timeSec: r.timeSec!, pr, best }; });
 }
 
-export interface Achievement { id: string; icon: string; title: string; desc: string; done: boolean; progress?: { cur: number; goal: number } }
+export interface Achievement { id: string; /** Sigla curta para o selo (monocromático) */ badge: string; title: string; desc: string; done: boolean; progress?: { cur: number; goal: number } }
 
 /** Conquistas do histórico de provas */
 export function achievements(results: RaceResult[]): Achievement[] {
@@ -223,25 +223,25 @@ export function achievements(results: RaceResult[]): Achievement[] {
   const cities = new Set(results.map(r => r.city?.trim().toLowerCase()).filter(Boolean)).size;
   const countries = new Set(results.map(r => (r.country?.trim() || 'Brasil').toLowerCase())).size;
   const abroad = results.some(r => r.country && !/^bra[sz]il$/i.test(r.country.trim()));
-  const count = (id: string, icon: string, title: string, goal: number, cur: number, desc: string): Achievement =>
-    ({ id, icon, title, desc, done: cur >= goal, progress: { cur: Math.min(cur, goal), goal } });
+  const count = (id: string, badge: string, title: string, goal: number, cur: number, desc: string): Achievement =>
+    ({ id, badge, title, desc, done: cur >= goal, progress: { cur: Math.min(cur, goal), goal } });
   return [
-    count('first', '🏁', 'Primeira prova', 1, n, 'Registre sua primeira prova'),
-    count('races10', '🎽', '10 provas', 10, n, 'Dez provas no histórico'),
-    count('races25', '🏅', '25 provas', 25, n, 'Vinte e cinco provas no histórico'),
-    count('half', '🥈', 'Primeira meia', 1, cat('21k').length, 'Complete uma meia maratona'),
-    count('marathon', '🏛️', 'Maratonista', 1, cat('42k').length, 'Complete uma maratona'),
-    count('marathon5', '👑', '5 maratonas', 5, cat('42k').length, 'Cinco maratonas completas'),
-    count('ultra', '⛰️', 'Primeira ultra', 1, cat('ultra').length, 'Complete uma prova acima de 42 km'),
-    count('ultra100', '💯', '100 km', 1, results.filter(r => r.km >= 100).length, 'Complete uma prova de 100 km ou mais'),
-    { id: 'sub50', icon: '⚡', title: '10 km sub-50', desc: '10 km abaixo de 50 minutos', done: best('10k') < 50 * 60 },
-    { id: 'sub2', icon: '⏱️', title: 'Meia sub-2h', desc: 'Meia maratona abaixo de 2 horas', done: best('21k') < 2 * 3600 },
-    { id: 'sub4', icon: '🔥', title: 'Maratona sub-4h', desc: 'Maratona abaixo de 4 horas', done: best('42k') < 4 * 3600 },
-    { id: 'sub330', icon: '🚀', title: 'Maratona sub-3h30', desc: 'Maratona abaixo de 3h30', done: best('42k') < 3.5 * 3600 },
-    { id: 'climb1000', icon: '🧗', title: '1.000 m de subida', desc: 'Uma prova com 1.000 m de D+ ou mais', done: results.some(r => r.dplus >= 1000) },
-    count('climb10k', '🏔️', 'Everest de provas', 8849, dplusTotal, 'Some a altura do Everest (8.849 m) em D+ de provas'),
-    count('cities', '🗺️', 'Viajante', 5, cities, 'Provas em 5 cidades diferentes'),
-    { id: 'abroad', icon: '✈️', title: 'Internacional', desc: 'Uma prova fora do Brasil', done: abroad },
-    count('countries', '🌍', '3 países', 3, countries, 'Provas em 3 países'),
+    count('first', '1ª', 'Primeira prova', 1, n, 'Registre sua primeira prova'),
+    count('races10', '10', '10 provas', 10, n, 'Dez provas no histórico'),
+    count('races25', '25', '25 provas', 25, n, 'Vinte e cinco provas no histórico'),
+    count('half', '21K', 'Primeira meia', 1, cat('21k').length, 'Complete uma meia maratona'),
+    count('marathon', '42K', 'Maratonista', 1, cat('42k').length, 'Complete uma maratona'),
+    count('marathon5', '5×42', '5 maratonas', 5, cat('42k').length, 'Cinco maratonas completas'),
+    count('ultra', 'ULTRA', 'Primeira ultra', 1, cat('ultra').length, 'Complete uma prova acima de 42 km'),
+    count('ultra100', '100K', '100 km', 1, results.filter(r => r.km >= 100).length, 'Complete uma prova de 100 km ou mais'),
+    { id: 'sub50', badge: '<50', title: '10 km sub-50', desc: '10 km abaixo de 50 minutos', done: best('10k') < 50 * 60 },
+    { id: 'sub2', badge: '<2h', title: 'Meia sub-2h', desc: 'Meia maratona abaixo de 2 horas', done: best('21k') < 2 * 3600 },
+    { id: 'sub4', badge: '<4h', title: 'Maratona sub-4h', desc: 'Maratona abaixo de 4 horas', done: best('42k') < 4 * 3600 },
+    { id: 'sub330', badge: '3:30', title: 'Maratona sub-3h30', desc: 'Maratona abaixo de 3h30', done: best('42k') < 3.5 * 3600 },
+    { id: 'climb1000', badge: '1000↑', title: '1.000 m de subida', desc: 'Uma prova com 1.000 m de D+ ou mais', done: results.some(r => r.dplus >= 1000) },
+    count('climb10k', '8849', 'Everest de provas', 8849, dplusTotal, 'Some a altura do Everest (8.849 m) em D+ de provas'),
+    count('cities', '5 CID', 'Viajante', 5, cities, 'Provas em 5 cidades diferentes'),
+    { id: 'abroad', badge: 'INT', title: 'Internacional', desc: 'Uma prova fora do Brasil', done: abroad },
+    count('countries', '3 PAÍS', '3 países', 3, countries, 'Provas em 3 países'),
   ];
 }
