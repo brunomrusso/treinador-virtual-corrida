@@ -862,3 +862,25 @@ test('histórico: categorias, medalhas por categoria, filtro e ordenação', () 
   const t = historyTotals(list);
   assert.equal(t.count, 9); assert.equal(t.ultras, 2); assert.equal(t.dplus, 4100);
 });
+
+import { sameEvent, editionsOf, progression, achievements } from '../src/index.ts';
+
+test('histórico: mesma prova em outros anos, evolução e conquistas', () => {
+  const r = (id: string, name: string, date: string, km: number, timeSec: number, extra: Partial<RaceResult> = {}): RaceResult => ({ id, name, date, mode: 'road', km, dplus: 0, timeSec, ...extra });
+  const poa1 = r('a', '38º Maratona Internacional de Porto Alegre', '2023-06-04', 42.2, 12556, { city: 'Porto Alegre' });
+  const poa2 = r('b', 'Maratona de Porto Alegre 2025', '2025-06-01', 42.2, 12400, { city: 'Porto Alegre' });
+  const sp = r('c', 'SP City Marathon 2026', '2026-07-26', 42.2, 12655, { city: 'São Paulo' });
+  const spm = r('d', 'Maratona Internacional de São Paulo - Treino', '2025-04-06', 42.2, 12508, { city: 'São Paulo' });
+  const ams = r('e', 'Amsterdam Marathon - RP', '2024-10-20', 42.2, 12506, { city: 'Amsterdam', country: 'Holanda' });
+  const poaHalf = r('f', 'Meia de Porto Alegre', '2024-01-01', 21.1, 6000);
+  const all = [poa1, poa2, sp, spm, ams, poaHalf];
+  assert.ok(sameEvent(poa1, poa2));
+  assert.ok(!sameEvent(sp, spm), 'SP City ≠ Maratona de SP');
+  assert.ok(!sameEvent(poa1, poaHalf), 'categoria diferente');
+  assert.deepEqual(editionsOf(poa2, all).map(x => x.id), ['a']);
+  const pg = progression(all, '42k');
+  assert.deepEqual(pg.map(p => p.pr), [true, true, false, true, false]);
+  const ach = Object.fromEntries(achievements(all).map(a => [a.id, a]));
+  assert.ok(ach.marathon.done && ach.half.done && ach.sub4.done && ach.sub330.done && ach.abroad.done);
+  assert.ok(!ach.ultra.done); assert.equal(ach.marathon5.progress!.cur, 5); assert.ok(ach.marathon5.done);
+});

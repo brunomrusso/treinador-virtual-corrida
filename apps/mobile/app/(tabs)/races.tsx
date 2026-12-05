@@ -7,6 +7,7 @@ import {
 import { useState, type ReactNode } from 'react';
 import { Btn, Card, Display, IconBtn, Notice, Row, Screen, Segmented, T, PageHeader } from '../../src/components/ui';
 import { Icon } from '../../src/components/Icon';
+import { AchievementsCard, ProgressionCard } from '../../src/components/RaceHistoryParts';
 import { useRaceResults } from '../../src/lib/raceHistory';
 import { usePlan } from '../../src/state/PlanContext';
 import { c, f, n1 } from '../../src/theme';
@@ -165,6 +166,8 @@ function HistoryTab({ results, medals }: { results: RaceResult[]; medals: Map<st
         </Section>
       ) : null}
 
+      <ProgressionCard results={results} />
+      <AchievementsCard results={results} />
       <History results={results} medals={medals} onAdd={openNew} />
     </>
   );
@@ -305,25 +308,34 @@ function History({ results, medals, onAdd }: { results: RaceResult[]; medals: Ma
       {sort === 'best' && (cat === 'all' || cat === 'trail' || cat === 'ultra' || cat === 'other') ? (
         <T muted size={11}>Na rua, vale o tempo. Em trail, ultra e outras distâncias, o ritmo por km-esforço (km + D+/100), que compara percursos diferentes.</T>
       ) : null}
-      {list.map(r => {
+      {list.map((r, idx) => {
         const pace = r.timeSec ? fmtPace(r.timeSec / 60 / r.km) : null;
         const where = place(r);
+        // Por data: separador a cada ano
+        const yearHead = (sort === 'recent' || sort === 'oldest') && (idx === 0 || list[idx - 1].date.slice(0, 4) !== r.date.slice(0, 4));
+        const medal = medals.get(r.id);
         return (
-          <Pressable key={r.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/race-result', params: { id: r.id } })}>
+          <View key={r.id} style={{ gap: 8 }}>
+          {yearHead ? <Text style={{ fontFamily: f.display, fontSize: 15, color: c.muted, marginTop: idx ? 8 : 0 }}>{r.date.slice(0, 4)}</Text> : null}
+          <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/race-result', params: { id: r.id } })}>
             <Card style={{ paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <View style={{ width: 44, alignItems: 'center' }}>
-                {medals.get(r.id) ? <Medal n={medals.get(r.id)!} /> : <Text style={{ fontFamily: f.semi, fontSize: 11, color: c.muted }}>{RACE_CATEGORIES.find(x => x.id === raceCategory(r))!.label}</Text>}
+              <View style={{ width: 40, alignItems: 'center' }}>
+                <Text style={{ fontFamily: f.semi, fontSize: 11, color: c.muted }}>{RACE_CATEGORIES.find(x => x.id === raceCategory(r))!.label}</Text>
               </View>
               <View style={{ flex: 1, gap: 2 }}>
-                <T weight="semi" numberOfLines={1}>{r.name}</T>
+                <T weight="semi" numberOfLines={2}>{r.name}</T>
                 <T muted size={12} numberOfLines={1}>{r.date.slice(8, 10)}/{r.date.slice(5, 7)}/{r.date.slice(2, 4)} · {n1(r.km)} km{r.dplus ? ` · ${r.dplus.toLocaleString('pt-BR')} m D+` : ''}{where ? ` · ${where}` : ''}</T>
               </View>
-              <View style={{ alignItems: 'flex-end' }}>
-                <Text style={{ fontFamily: f.display, fontSize: 16, color: c.ink }}>{r.timeSec ? fmtRaceTime(r.timeSec) : '—'}</Text>
+              <View style={{ alignItems: 'flex-end', gap: 2 }}>
+                <Row style={{ gap: 6 }}>
+                  {medal ? <Medal n={medal} /> : null}
+                  <Text style={{ fontFamily: f.display, fontSize: 16, color: c.ink }}>{r.timeSec ? fmtRaceTime(r.timeSec) : '—'}</Text>
+                </Row>
                 {pace ? <T muted size={11}>{pace}/km</T> : null}
               </View>
             </Card>
           </Pressable>
+          </View>
         );
       })}
     </View>

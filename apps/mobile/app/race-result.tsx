@@ -1,7 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { fmtPace, fmtRaceTime, isPersonalRecord, parseRaceTime, raceCalendar, type Mode, type RaceResult } from '@tvc/engine';
+import { editionsOf, fmtPace, fmtRaceTime, isPersonalRecord, parseRaceTime, raceCalendar, raceMedals, type Mode, type RaceResult } from '@tvc/engine';
+import { Asset } from 'expo-asset';
+import { canShareCard, renderRaceCard, shareOrDownload } from '../src/lib/shareCard';
 import { ActivityPanels } from '../src/components/ActivityPanels';
 import { DateField, fmtDateLong } from '../src/components/DateField';
 import { Btn, Card, Choice, Display, Field, FieldRow, IconBtn, Kicker, Label, Notice, Row, Screen, StatGrid, T, TextLink } from '../src/components/ui';
@@ -41,9 +43,26 @@ function back() { if (router.canGoBack()) router.back(); else router.replace('/r
 function ResultView({ r, all, onEdit }: { r: RaceResult; all: RaceResult[]; onEdit: () => void }) {
   const { plan } = usePlan();
   const pr = isPersonalRecord(r, all);
+  const medal = raceMedals(all).get(r.id);
+  const editions = editionsOf(r, all);
+  const [sharing, setSharing] = useState(false);
+  async function share() {
+    setSharing(true);
+    try {
+      let logoUrl: string | undefined;
+      try { logoUrl = Asset.fromModule(require('../assets/brand/logo-horizontal.png')).uri; } catch { /* desenha o nome em texto */ }
+      const blob = await renderRaceCard(r, { medal, pr, logoUrl });
+      const out = await shareOrDownload(blob, `${r.name.replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase()}.png`, r.name);
+      if (out === 'downloaded') notify('Imagem salva', 'O card da prova foi baixado. É só postar!');
+    } catch (e: any) { notify('Não foi possível gerar o card', e?.message ?? ''); }
+    finally { setSharing(false); }
+  }
   const pace = r.timeSec && r.km ? fmtPace(r.timeSec / 60 / r.km) : null;
   return (
-    <Screen footer={<Btn label="Editar informações" kind="secondary" onPress={onEdit} />}>
+    <Screen footer={<Row style={{ gap: 8 }}>
+      {canShareCard() ? <Btn label={sharing ? 'Gerando…' : 'Compartilhar'} onPress={share} disabled={sharing} style={{ flex: 1 }} /> : null}
+      <Btn label="Editar" kind="secondary" onPress={onEdit} style={{ flex: 1 }} />
+    </Row>}>
       <Row style={{ justifyContent: 'space-between' }}>
         <IconBtn icon="back" label="Voltar" onPress={back} />
         <TextLink onPress={onEdit}>Editar</TextLink>
@@ -59,10 +78,30 @@ function ResultView({ r, all, onEdit }: { r: RaceResult; all: RaceResult[]; onEd
           ...(pace ? [{ label: 'Ritmo médio', value: pace, unit: '/km' }] : []),
           ...(r.position ? [{ label: 'Colocação', value: r.position }] : []),
         ]} />
-        {pr ? <T size={13} color={c.accent} weight="semi">🏆 Recorde pessoal nos {pr}</T> : null}
+        {pr ? <T size={13} color={c.accent} weight="semi">🏆 Recorde pessoal nos {pr}</T>
+          : medal ? <T size={13} weight="semi" color={['', '#F5C542', '#C9D1DB', '#D08A4E'][medal]}>{medal}º melhor tempo na distância</T> : null}
         {r.shoe ? <T muted size={13}>👟 {r.shoe}</T> : null}
         {r.note ? <T size={13}>“{r.note}”</T> : null}
       </Card>
+      {editions.length ? (
+        <Card>
+          <Display size={15}>Outras edições</Display>
+          {editions.map(e => {
+            const diff = r.timeSec && e.timeSec ? r.timeSec - e.timeSec : null;
+            return (
+              <Pressable key={e.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/race-result', params: { id: e.id } })}>
+                <Row style={{ justifyContent: 'space-between', paddingVertical: 4 }}>
+                  <View style={{ flex: 1 }}><T size={14}>{e.date.slice(0, 4)}</T><T muted size={12} numberOfLines={1}>{e.name}</T></View>
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <T size={14} weight="semi">{e.timeSec ? fmtRaceTime(e.timeSec) : '—'}</T>
+                    {diff ? <T size={11} color={diff < 0 ? c.accent : c.muted}>{diff < 0 ? `esta foi ${fmtRaceTime(-diff)} mais rápida` : `esta foi ${fmtRaceTime(diff)} mais lenta`}</T> : null}
+                  </View>
+                </Row>
+              </Pressable>
+            );
+          })}
+        </Card>
+      ) : null}
       {r.stravaId ? <ActivityPanels ids={[r.stravaId]} trail={r.mode === 'trail'} zones={plan?.profile.zones} /> : (
         <T muted size={12}>Ligue esta prova a uma corrida do Strava (em Editar) para ver o mapa, a altimetria e as parciais.</T>
       )}
