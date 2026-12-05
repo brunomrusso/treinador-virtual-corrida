@@ -26,6 +26,11 @@ export function DateField({ label, value, onChange, min, max }: { label: string;
   const weeks = [0, 1, 2, 3, 4, 5].map(w => days.slice(w * 7, w * 7 + 7)).filter(w => w.some(d => parseDate(d).getMonth() === month.m));
   const shift = (n: number) => setMonth(({ y, m }) => { const d = new Date(y, m + n, 1); return { y: d.getFullYear(), m: d.getMonth() }; });
   const today = toISO(new Date());
+  const [pickYear, setPickYear] = useState(false);
+  // Anos possíveis: dentro de [min, max]; sem limite, 15 anos para trás e 3 para frente
+  const y0 = min ? Number(min.slice(0, 4)) : Number(today.slice(0, 4)) - 15;
+  const y1 = max ? Number(max.slice(0, 4)) : Number(today.slice(0, 4)) + 3;
+  const years = Array.from({ length: Math.max(1, y1 - y0 + 1) }, (_, i) => y1 - i);
 
   // Sem flex: 1 aqui — numa coluna rolável isso encolhe o bloco e o calendário aberto passa por cima do resto
   return (
@@ -43,15 +48,29 @@ export function DateField({ label, value, onChange, min, max }: { label: string;
             <Pressable accessibilityRole="button" accessibilityLabel="Mês anterior" onPress={() => shift(-1)} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
               <Icon name="back" size={18} />
             </Pressable>
-            <Text style={{ fontFamily: f.displaySemi, fontSize: 16, color: c.ink }}>{MONTHS[month.m]} {month.y}</Text>
+            {/* Tocar no mês/ano abre a escolha do ano (útil para datas antigas, como provas já feitas) */}
+            <Pressable accessibilityRole="button" accessibilityLabel="Escolher o ano" onPress={() => setPickYear(!pickYear)} hitSlop={6} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <Text style={{ fontFamily: f.displaySemi, fontSize: 16, color: c.ink }}>{MONTHS[month.m]} {month.y}</Text>
+              <Text style={{ fontFamily: f.body, fontSize: 11, color: c.muted }}>{pickYear ? '▲' : '▼'}</Text>
+            </Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel="Próximo mês" onPress={() => shift(1)} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center', transform: [{ scaleX: -1 }] }}>
               <Icon name="back" size={18} />
             </Pressable>
           </View>
-          <View style={{ flexDirection: 'row' }}>
+          {pickYear ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {years.map(y => (
+                <Pressable key={y} accessibilityRole="button" onPress={() => { setMonth(prev => ({ ...prev, y })); setPickYear(false); }}
+                  style={{ width: '23%', height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: y === month.y ? c.accent : c.line }}>
+                  <Text style={{ fontFamily: y === month.y ? f.semi : f.body, fontSize: 14, color: y === month.y ? c.accent : c.ink }}>{y}</Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+          {pickYear ? null : <View style={{ flexDirection: 'row' }}>
             {['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].map((d, i) => <Text key={i} style={{ flex: 1, textAlign: 'center', fontFamily: f.medium, fontSize: 11, color: c.muted }}>{d}</Text>)}
-          </View>
-          {weeks.map((w, wi) => (
+          </View>}
+          {pickYear ? null : weeks.map((w, wi) => (
             <View key={wi} style={{ flexDirection: 'row' }}>
               {w.map(d => {
                 const inMonth = parseDate(d).getMonth() === month.m;

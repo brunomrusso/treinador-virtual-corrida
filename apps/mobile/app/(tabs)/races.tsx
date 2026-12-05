@@ -136,7 +136,7 @@ function RaceCalendar() {
       {error ? <Notice tone="warn">{`Não foi possível carregar o histórico: ${error}`}</Notice> : null}
 
       <Row style={{ gap: 8 }}>
-        <Btn label="Adicionar prova" icon="flag" onPress={() => router.push({ pathname: '/race', params: { id: 'new' } })} style={{ flex: 1 }} />
+        <Btn label="Adicionar prova" onPress={() => router.push({ pathname: '/race', params: { id: 'new' } })} style={{ flex: 1 }} />
         <Btn label="Já fiz uma" kind="secondary" onPress={() => router.push({ pathname: '/race-result', params: { id: 'new' } })} style={{ flex: 1 }} />
       </Row>
 
