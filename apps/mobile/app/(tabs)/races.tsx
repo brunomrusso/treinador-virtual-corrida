@@ -251,10 +251,6 @@ function PriorityBadge({ p }: { p: 'A' | 'B' | 'C' }) {
   return <Text style={{ alignSelf: 'flex-start', fontFamily: f.semi, fontSize: 11, letterSpacing: 0.5, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, overflow: 'hidden', backgroundColor: bg, color: p === 'C' ? c.ink : c.accentInk }}>{label}</Text>;
 }
 
-const MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
-const MON = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
-const place = (r: { city?: string | null; country?: string | null }) => [r.city, r.country && r.country !== 'Brasil' ? r.country : null].filter(Boolean).join(', ');
-
 const SORTS: [ResultSort, string][] = [['recent', 'Recentes'], ['best', 'Melhores'], ['longest', 'Mais longas'], ['oldest', 'Antigas']];
 const MEDAL = { 1: '#F5C542', 2: '#C9D1DB', 3: '#D08A4E' } as const;
 
