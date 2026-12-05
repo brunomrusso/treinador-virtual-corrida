@@ -32,3 +32,6 @@ export const f = {
 /** Cor de cada tipo de treino (barras, etiquetas, gráficos) */
 export const typeColor = { easy: c.easy, quality: c.hard, long: c.long, race: c.accent } as const;
 export const typeLabel = { easy: 'Leve', quality: 'Qualidade', long: 'Longão', race: 'Prova' } as const;
+
+/** Número com 1 casa no máximo e vírgula decimal (4,5 · 38,5 · 10) */
+export const n1 = (v: number | string) => String(Math.round(Number(v) * 10) / 10).replace('.', ',');

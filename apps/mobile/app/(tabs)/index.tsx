@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Image, Text, View } from 'react-native';
 import {
-  addDays, currentWeek, DAY_LONG, otherActivities, diffDays, estimateMinutes, fmtDuration, kmDelta, parseDate, PHASES, stepZones, targetLabel, weekday, weekDoneKm, weekPlannedKm,
+  addDays, currentWeek, DAY_LONG, fmtPace, otherActivities, diffDays, estimateMinutes, fmtDuration, kmDelta, parseDate, PHASES, stepZones, targetLabel, weekday, weekDoneKm, weekPlannedKm,
   type Session,
 } from '@tvc/engine';
 import { ElevationProfile, IntensityChart } from '../../src/components/Charts';
@@ -12,7 +12,7 @@ import { InstallAppBanner } from '../../src/components/InstallApp';
 import { OtherActivities, OtherActivitiesNote } from '../../src/components/OtherActivities';
 import { Btn, Card, Display, Kicker, Notice, Progress, Row, Screen, Stat, T } from '../../src/components/ui';
 import { usePlan } from '../../src/state/PlanContext';
-import { c, f, typeLabel } from '../../src/theme';
+import { c, f, n1, typeLabel } from '../../src/theme';
 
 const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const longDate = (s: string) => { const d = parseDate(s); return `${DAY_LONG[weekday(s)][0].toUpperCase()}${DAY_LONG[weekday(s)].slice(1)}, ${d.getDate()} de ${MONTHS[d.getMonth()]}`; };
@@ -60,7 +60,7 @@ export default function Today() {
         <View style={{ gap: 10 }}>
           <Row style={{ justifyContent: 'space-between' }}>
             <Display size={17}>Esta semana</Display>
-            <T muted size={13}><Text style={{ fontFamily: f.display, color: c.ink }}>{Math.round(weekDoneKm(cw))}</Text> / {Math.round(weekPlannedKm(cw))} km</T>
+            <T muted size={13}><Text style={{ fontFamily: f.display, color: c.ink }}>{n1(weekDoneKm(cw))}</Text> / {n1(weekPlannedKm(cw))} km</T>
           </Row>
           <Progress value={weekDoneKm(cw) / Math.max(1, weekPlannedKm(cw))} />
           {cw.sessions.length ? (
@@ -93,6 +93,7 @@ function TodayCard({ s, isToday, today, weekLabel, onDone, onTerrain, plan }: {
 }) {
   const done = statusOf(s, today) === 'done';
   const min = estimateMinutes(plan.profile, s);
+  const realKm = Number(s.realKm ?? s.km) || 0;
   // Alvo principal do treino: o passo de maior zona (o "coração" do treino)
   const zs = stepZones(plan.profile, s);
   const top = zs.reduce<number>((best, z, i) => (z && (best < 0 || z > zs[best]!) ? i : best), -1);
@@ -100,7 +101,7 @@ function TodayCard({ s, isToday, today, weekLabel, onDone, onTerrain, plan }: {
   return (
     <Card style={{ borderRadius: 24, padding: 18, gap: 14 }}>
       <Row style={{ justifyContent: 'space-between' }}>
-        <Kicker>{isToday ? 'HOJE' : `PRÓXIMO · ${DAY_LONG[weekday(s.date)].toUpperCase()}`} · {typeLabel[s.type].toUpperCase()}</Kicker>
+        <Kicker>{isToday ? (done ? 'HOJE · FEITO ✓' : 'HOJE') : `PRÓXIMO · ${DAY_LONG[weekday(s.date)].toUpperCase()}`}{done ? '' : ` · ${typeLabel[s.type].toUpperCase()}`}</Kicker>
         <T muted size={12}>{weekLabel}</T>
       </Row>
       <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
@@ -109,16 +110,22 @@ function TodayCard({ s, isToday, today, weekLabel, onDone, onTerrain, plan }: {
           {mainTarget ? <T size={13} color={c.accent}>{mainTarget}</T> : null}
           {!isToday ? <T muted size={13}>Hoje é dia de descanso</T> : null}
         </View>
-        <Text style={{ fontFamily: f.display, fontSize: 54, lineHeight: 56, color: c.ink, letterSpacing: -2 }}>{s.km}<Text style={{ fontSize: 18, color: c.muted, letterSpacing: 0 }}> km</Text></Text>
+        <Text style={{ fontFamily: f.display, fontSize: 54, lineHeight: 56, color: c.ink, letterSpacing: -2 }}>{n1(done ? (s.realKm ?? s.km) : s.km)}<Text style={{ fontSize: 18, color: c.muted, letterSpacing: 0 }}> km</Text></Text>
       </Row>
       {s.terrain === 'trail' && s.dplus > 0 ? <ElevationProfile session={s} /> : <IntensityChart session={s} height={48} />}
-      <Row>
+      {done ? (
+        <Row>
+          <Stat label="Tempo" value={s.realMin ? fmtDuration(Number(s.realMin)) : '—'} />
+          <Stat label="Ritmo" value={s.realMin && realKm ? `${fmtPace(Number(s.realMin) / realKm)}` : '—'} />
+          <Stat label={s.realAvgHr ? 'FC média' : 'Subida'} value={s.realAvgHr ? `${s.realAvgHr}` : `${s.realDplus ?? s.dplus} m`} />
+        </Row>
+      ) : <Row>
         <Stat label="Tempo est." value={fmtDuration(min)} />
         {s.dplus ? <Stat label="Subida" value={`${s.dplus} m`} /> : <Stat label="Intensidade" value={s.type === 'quality' ? 'Forte' : 'Leve'} />}
-        {s.terrain === 'trail' && s.dplus ? <Stat label="Km-esforço" value={`${Math.round((s.km + s.dplus / 100) * 2) / 2}`} /> : null}
-      </Row>
-      {done ? <T muted size={13}>Feito: {s.realKm ?? s.km} km{(() => { const d = kmDelta(s); return d && Math.abs(d) >= 0.3 ? ` (${d > 0 ? '+' : ''}${d} km)` : ''; })()}{s.source === 'strava' ? ' · via Strava' : ''}</T> : null}
-      <TerrainPicker session={s} onChange={onTerrain} />
+        {s.terrain === 'trail' && s.dplus ? <Stat label="Km-esforço" value={n1(Math.round((s.km + s.dplus / 100) * 2) / 2)} /> : null}
+      </Row>}
+      {done ? <T muted size={13}>Planejado: {n1(s.km)} km{(() => { const d = kmDelta(s); return d && Math.abs(d) >= 0.3 ? ` (${d > 0 ? '+' : ''}${n1(d)} km)` : ''; })()}{s.source === 'strava' ? ' · via Strava' : ''}</T> : null}
+      {done ? null : <TerrainPicker session={s} onChange={onTerrain} />}
       <Row>
         <Btn label="Ver treino" onPress={() => router.push(`/session/${encodeURIComponent(s.id)}`)} style={{ flex: 1 }} />
         {done ? <View style={{ paddingHorizontal: 16, height: 52, borderRadius: 16, borderWidth: 1, borderColor: c.accent, flexDirection: 'row', gap: 6, alignItems: 'center' }}><Icon name="check" size={16} color={c.accent} /><T weight="semi" color={c.accent}>Feito</T></View>

@@ -16,6 +16,12 @@ const str = (n?: number) => (n ? String(n) : '');
 
 /** Zonas de treino: por onde se guiar (ritmo, FC ou esforço) e de onde vêm as zonas. */
 export default function ZonesScreen() {
+  // O formulário só monta com o plano carregado (ao abrir /zones direto, o plano chega depois)
+  const { plan } = usePlan();
+  return plan ? <ZonesForm /> : null;
+}
+
+function ZonesForm() {
   const { plan, changeProfile } = usePlan();
   const p0 = plan?.profile;
   const z0 = p0?.zones;

@@ -119,7 +119,8 @@ export function DoneVsPlannedBars({ weeks, height = 132 }: { weeks: WeekBar[]; h
                 {w.current ? <Text numberOfLines={1} style={{ position: 'absolute', top: 0, fontSize: 10, fontFamily: f.semi, color: c.accent }}>{fmt(w.done)}</Text> : null}
                 <View style={{ width: '62%', maxWidth: 20, height: plotH, justifyContent: 'flex-end' }}>
                   <View style={{ height: pct(Math.max(w.planned, 0.5)), borderRadius: 4, borderWidth: 1,
-                    borderColor: w.current ? c.accent : w.future ? c.line : '#3A4350', borderStyle: w.future || w.paused ? 'dashed' : 'solid' }} />
+                    borderColor: w.current ? c.accent : w.future ? '#5B6675' : '#3A4350', borderStyle: w.future || w.paused ? 'dashed' : 'solid',
+                    backgroundColor: w.future ? 'rgba(255,255,255,0.04)' : 'transparent' }} />
                   {w.done > 0 ? <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: pct(w.done), borderRadius: 4,
                     backgroundColor: w.current ? c.accent : w.complete ? c.easy : c.mid }} /> : null}
                 </View>

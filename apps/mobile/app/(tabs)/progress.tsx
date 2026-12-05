@@ -30,10 +30,10 @@ export default function ProgressScreen() {
         : 'Marque seus treinos como feitos (ou conecte o Strava) para acompanhar sua evolução aqui.'} />
 
       <Card>
-        <Row style={{ justifyContent: 'space-between' }}>
+        <View style={{ gap: 2 }}>
           <Display size={17}>Planejado × feito</Display>
           {cur ? <T muted size={12}>esta semana <T size={12} weight="semi" color={c.accent}>{fmtKm(cur.done)}</T> de {fmtKm(cur.planned)} km</T> : null}
-        </Row>
+        </View>
         {shown.length ? <DoneVsPlannedBars weeks={shown} /> : <T muted size={13}>Ainda não há semanas para mostrar.</T>}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
           <Legend color={c.accent} label="Esta semana" />
@@ -54,6 +54,7 @@ export default function ProgressScreen() {
         <T muted size={13}>
           {pr.streak >= 3 ? 'Consistência é o que mais faz evoluir. Continue assim.'
             : finished.length ? `Semana cumprida = 80% dos treinos ou dos km. Você cumpriu ${completed} de ${finished.length} semanas.`
+            : cur ? 'Sua primeira semana está em andamento. Semana cumprida = 80% dos treinos ou dos km planejados.'
             : 'Semana cumprida = 80% dos treinos ou dos km planejados.'}
         </T>
       </Card>
@@ -62,7 +63,7 @@ export default function ProgressScreen() {
         { label: 'Km feitos', value: String(pr.doneKm), unit: 'km' },
         { label: 'Tempo correndo', value: pr.doneMin ? fmtDuration(pr.doneMin) : '—' },
         ...(trail ? [{ label: 'Subida acumulada', value: pr.doneDplus.toLocaleString('pt-BR'), unit: 'm' }] : []),
-        { label: 'Maior corrida', value: pr.longestRunKm ? String(pr.longestRunKm) : '—', unit: pr.longestRunKm ? 'km' : undefined },
+        { label: 'Maior corrida', value: pr.longestRunKm ? fmtKm(pr.longestRunKm) : '—', unit: pr.longestRunKm ? 'km' : undefined },
       ]} />
 
       <Card>

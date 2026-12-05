@@ -18,7 +18,7 @@ import { Btn, Card, Choice, Display, Kicker, Segmented, Field, FieldRow, IconBtn
 import { notify } from '../../src/lib/notify';
 import { stravaActivityUrl, useActivityDetail } from '../../src/lib/strava';
 import { usePlan } from '../../src/state/PlanContext';
-import { c, f } from '../../src/theme';
+import { c, f, n1 } from '../../src/theme';
 
 const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const label = (d: string) => `${DAY_SHORT[weekday(d)]} ${parseDate(d).getDate()}`;
@@ -101,7 +101,7 @@ export default function SessionScreen() {
         <Tag type={s.type} />
         <Display size={28}>{s.title}</Display>
         <Row style={{ gap: 14 }}>
-          <T muted size={14}><Text style={{ fontFamily: f.display, color: c.ink }}>{s.km}</Text> km</T>
+          <T muted size={14}><Text style={{ fontFamily: f.display, color: c.ink }}>{n1(s.km)}</Text> km</T>
           <T muted size={14}><Text style={{ fontFamily: f.display, color: c.ink }}>~{fmtDuration(estimateMinutes(plan.profile, s))}</Text></T>
           {s.dplus ? <T muted size={14}><Text style={{ fontFamily: f.display, color: c.ink }}>{s.dplus}</Text> m D+</T> : null}
         </Row>

@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { addDays, athleteModel, goalLabel, otherActivities, currentWeek, fmtShort, isReleased, PHASES, planStats, releaseDate } from '@tvc/engine';
+import { addDays, athleteModel, goalLabel, otherActivities, currentWeek, fmtShort, isReleased, PHASES, planStats, releaseDate, weekPlannedKm } from '@tvc/engine';
 import { VolumeBars } from '../../src/components/Charts';
 import { Icon } from '../../src/components/Icon';
 import { SessionRow } from '../../src/components/SessionRow';
 import { OtherActivities } from '../../src/components/OtherActivities';
 import { Card, Display, Notice, Row, Screen, Stat, T, PageHeader } from '../../src/components/ui';
 import { usePlan } from '../../src/state/PlanContext';
-import { c, f } from '../../src/theme';
+import { c, f, n1 } from '../../src/theme';
 
 const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
@@ -21,6 +21,9 @@ export default function PlanScreen() {
   const [y, mo, d] = plan.profile.raceDate.split('-').map(Number);
   const phaseWeeks = [0, 1, 2, 3].map(p => plan.weeks.filter(w => w.phase === p).length);
   const peak = Math.max(...plan.weeks.map(w => w.target));
+  // Só a próxima semana bloqueada explica a regra de liberação; as outras mostram a data
+  const firstLocked = plan.weeks.find(w => !isReleased(plan, w, today))?.i ?? null;
+  const weekDplus = (w: (typeof plan.weeks)[number]) => w.sessions.reduce((a, s) => a + (s.type === 'race' ? 0 : s.dplus || 0), 0);
 
   return (
     <Screen>
@@ -47,7 +50,7 @@ export default function PlanScreen() {
       </Card>
 
       <Row>
-        <Stat label="Maior longão" value={`${stats.longestKm} km`} />
+        <Stat label="Maior longão" value={`${n1(stats.longestKm)} km`} />
         <Stat label="Feito no ciclo" value={`${stats.doneKm} km`} />
         <Stat label="Aderência" value={stats.adherence == null ? '—' : `${stats.adherence}%`} />
       </Row>
@@ -63,7 +66,9 @@ export default function PlanScreen() {
             <Icon name="lock" size={18} color={c.muted} />
             <View style={{ flex: 1 }}>
               <T weight="semi" size={14}>Semana {w.i + 1} · {PHASES[w.phase]}</T>
-              <T muted size={12}>Libera domingo ({fmtShort(addDays(releaseDate(plan, w), -1))}) às 19h, ou assim que você concluir o último treino da semana · ajustada ao que você fizer</T>
+              <T muted size={12}>{w.i === firstLocked
+                ? `Libera domingo (${fmtShort(addDays(releaseDate(plan, w), -1))}) às 19h, ou assim que você concluir o último treino da semana`
+                : `Libera em ${fmtShort(addDays(releaseDate(plan, w), -1))}`}</T>
             </View>
             <T muted size={13}>{w.target} km</T>
           </View>
@@ -76,7 +81,7 @@ export default function PlanScreen() {
                   <Display size={16}>Semana {w.i + 1}{isCur ? ' · esta semana' : ''}</Display>
                   <T muted size={12}>{fmtShort(w.start)} · {PHASES[w.phase]}{w.recovery ? ' · recuperação' : ''}{w.paused ? ' · pausa' : ''}</T>
                 </View>
-                <T muted size={13}>{w.target} km{m.trail && w.dplus ? ` · ${w.dplus.toLocaleString('pt-BR')} m` : ''}</T>
+                <T muted size={13}>{n1(weekPlannedKm(w))} km{m.trail && weekDplus(w) ? ` · ${weekDplus(w).toLocaleString('pt-BR')} m` : ''}</T>
               </Row>
             </Pressable>
             {isOpen ? (w.sessions.length ? w.sessions.map(s => <SessionRow key={s.id} s={s} today={today} />) : <T muted size={13}>Sem treinos nesta semana.</T>) : null}

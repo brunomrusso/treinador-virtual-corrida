@@ -22,7 +22,9 @@ export default function Profile() {
   const { plan, today, changeProfile, reset, strava, syncStrava, disconnectStrava } = usePlan();
   const [syncing, setSyncing] = useState(false);
   const { session, signOut } = useAuth();
-  const [draft, setDraft] = useState<AthleteProfile | null>(plan?.profile ?? null);
+  // Rascunho só existe depois de editar; antes disso mostra o perfil atual (o plano pode carregar depois desta tela)
+  const [edit, setDraft] = useState<AthleteProfile | null>(null);
+  const draft = edit ?? plan?.profile ?? null;
   const [busy, setBusy] = useState(false);
   if (!plan || !draft) return null;
   const m = athleteModel(plan.profile), pc = m.paces;
@@ -33,7 +35,7 @@ export default function Profile() {
   async function save() {
     if (err) return;
     setBusy(true);
-    try { await changeProfile({ ...plan!.profile, ...pickRoutine(draft!) }, 'Rotina atualizada: os treinos daqui para frente foram reorganizados nos novos dias.'); router.navigate('/'); } finally { setBusy(false); }
+    try { await changeProfile({ ...plan!.profile, ...pickRoutine(draft!) }, 'Rotina atualizada: os treinos daqui para frente foram reorganizados nos novos dias.'); setDraft(null); router.navigate('/'); } finally { setBusy(false); }
   }
   const injActive = plan.injury && plan.injury.returnDate > today;
 
