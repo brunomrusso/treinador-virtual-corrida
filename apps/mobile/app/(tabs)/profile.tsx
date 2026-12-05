@@ -30,6 +30,8 @@ export default function Profile() {
   const m = athleteModel(plan.profile), pc = m.paces;
   const hz = hrZones(plan.profile.zones);
   const err = routineError(draft);
+  // Botão de salvar só aparece quando a rotina mudou (salvar recalcula o plano)
+  const dirty = !!edit && JSON.stringify(pickRoutine(edit)) !== JSON.stringify(pickRoutine(plan.profile));
   const name = String(session?.user.user_metadata?.display_name ?? 'Atleta');
 
   async function save() {
@@ -81,8 +83,8 @@ export default function Profile() {
         <RoutineFields value={draft} trail={draft.mode === 'trail'} onChange={v => setDraft({ ...draft, ...v })} />
         <T muted size={12}>Para mudar a prova alvo (distância, data, meta) ou incluir outras provas, use a aba Provas.</T>
         {err ? <T size={13} color={c.danger}>{err}</T> : null}
-        <Btn label={busy ? 'Salvando…' : 'Salvar e readaptar o plano'} onPress={save} disabled={!!err || busy} />
-        <T muted size={12}>Treinos já feitos ficam no histórico; só o que vem pela frente é recalculado.</T>
+        {dirty ? <Btn label={busy ? 'Salvando…' : 'Salvar e readaptar o plano'} onPress={save} disabled={!!err || busy} /> : null}
+        {dirty ? <T muted size={12}>Treinos já feitos ficam no histórico; só o que vem pela frente é recalculado.</T> : null}
       </Card>
 
       <Card>
