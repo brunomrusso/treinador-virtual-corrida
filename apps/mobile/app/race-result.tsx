@@ -96,7 +96,7 @@ function ResultForm({ existing, prefill, onDone }: { existing: RaceResult | null
   const error = !f.name.trim() ? 'Dê um nome para a prova.' : !f.date ? 'Escolha a data.' : f.date > today ? 'Para provas futuras, use "Adicionar prova".'
     : !(km > 0) ? 'Informe a distância.' : f.time && !timeSec ? 'Tempo no formato h:mm:ss (ex.: 1:45:12) ou mm:ss.' : '';
 
-  async function useStravaName() {
+  async function applyStravaName() {
     if (!f.stravaId) return;
     const { data } = await supabase.from('strava_activities').select('name').eq('id', f.stravaId).maybeSingle();
     if (data?.name) up({ name: data.name }); else notify('Strava', 'Não achei o nome dessa atividade.');
@@ -161,13 +161,13 @@ function ResultForm({ existing, prefill, onDone }: { existing: RaceResult | null
             <T weight="semi">Strava</T>
             {f.stravaId ? <T size={12} color={c.accent}>corrida ligada</T> : null}
           </Row>
-          {f.stravaId ? (
+          {f.stravaId ? (<>
             <Row style={{ gap: 8 }}>
               <Btn label="Trocar" kind="secondary" onPress={search} style={{ flex: 1, minHeight: 42 }} />
               <Btn label="Desligar" kind="ghost" onPress={() => up({ stravaId: null })} style={{ flex: 1, minHeight: 42 }} />
             </Row>
-            {!stravaName ? <TextLink onPress={useStravaName}>Usar o nome da atividade do Strava</TextLink> : null}
-          ) : <Btn label={searching ? 'Buscando…' : 'Buscar a corrida deste dia'} kind="secondary" onPress={search} disabled={searching} style={{ minHeight: 44 }} />}
+            {!stravaName ? <TextLink onPress={applyStravaName}>Usar o nome da atividade do Strava</TextLink> : null}
+          </>) : <Btn label={searching ? 'Buscando…' : 'Buscar a corrida deste dia'} kind="secondary" onPress={search} disabled={searching} style={{ minHeight: 44 }} />}
           {runs ? (runs.length ? runs.map(r => (
             <Pressable key={r.id} accessibilityRole="button" onPress={() => pick(r)}
               style={({ pressed }) => ({ padding: 12, borderRadius: 14, borderWidth: 1, borderColor: r.id === f.stravaId ? c.accent : c.line, opacity: pressed ? 0.7 : 1, gap: 2 })}>
