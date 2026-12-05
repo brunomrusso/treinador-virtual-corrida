@@ -16,6 +16,8 @@ export interface RaceResult {
   /** Colocação, livre: "152º geral", "12º na categoria" */
   position?: string | null;
   note?: string | null;
+  /** Tênis usado na prova (texto livre) */
+  shoe?: string | null;
   /** Atividade do Strava ligada (mapa, altimetria, parciais) */
   stravaId?: number | null;
 }

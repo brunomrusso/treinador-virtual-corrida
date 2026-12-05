@@ -5,7 +5,7 @@ import { supabase } from './supabase';
 /** Histórico de provas (tabela race_results). Fica na conta, fora do plano. */
 const fromRow = (r: any): RaceResult => ({
   id: r.id, date: r.date, name: r.name, city: r.city, country: r.country, mode: r.mode, km: Number(r.km), dplus: r.dplus ?? 0,
-  timeSec: r.time_sec, position: r.position, note: r.note, stravaId: r.strava_id ? Number(r.strava_id) : null,
+  timeSec: r.time_sec, position: r.position, note: r.note, shoe: r.shoe ?? null, stravaId: r.strava_id ? Number(r.strava_id) : null,
 });
 
 export async function loadResults(): Promise<RaceResult[]> {
@@ -21,10 +21,10 @@ export async function loadResults(): Promise<RaceResult[]> {
 export async function saveResult(r: Omit<RaceResult, 'id'> & { id?: string }): Promise<RaceResult> {
   const row = {
     ...(r.id ? { id: r.id } : {}), date: r.date, name: r.name, city: r.city || null, country: r.country || null, mode: r.mode, km: r.km, dplus: r.dplus || 0,
-    time_sec: r.timeSec || null, position: r.position || null, note: r.note || null, strava_id: r.stravaId || null, updated_at: new Date().toISOString(),
+    time_sec: r.timeSec || null, position: r.position || null, note: r.note || null, shoe: r.shoe || null, strava_id: r.stravaId || null, updated_at: new Date().toISOString(),
   };
   const { data, error } = await supabase.from('race_results').upsert(row).select().single();
-  if (error) throw new Error(/race_results|schema cache/i.test(error.message) ? 'O histórico de provas ainda não foi ativado no banco (migração race_results).' : error.message);
+  if (error) throw new Error(/'shoe'/i.test(error.message) ? 'Falta ativar o campo de tênis no banco (migração race_results_shoe).' : /race_results|schema cache/i.test(error.message) ? 'O histórico de provas ainda não foi ativado no banco (migração race_results).' : error.message);
   return fromRow(data);
 }
 

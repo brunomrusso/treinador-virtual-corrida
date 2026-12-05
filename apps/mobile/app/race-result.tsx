@@ -4,10 +4,11 @@ import { Pressable, View } from 'react-native';
 import { fmtPace, fmtRaceTime, isPersonalRecord, parseRaceTime, raceCalendar, type Mode, type RaceResult } from '@tvc/engine';
 import { ActivityPanels } from '../src/components/ActivityPanels';
 import { DateField, fmtDateLong } from '../src/components/DateField';
-import { Btn, Card, Choice, Display, Field, FieldRow, IconBtn, Kicker, Label, Notice, Row, Screen, StatGrid, T } from '../src/components/ui';
+import { Btn, Card, Choice, Display, Field, FieldRow, IconBtn, Kicker, Label, Notice, Row, Screen, StatGrid, T, TextLink } from '../src/components/ui';
 import { confirmAction, notify } from '../src/lib/notify';
 import { deleteResult, refreshResults, saveResult, useRaceResults } from '../src/lib/raceHistory';
 import { stravaFindRuns, type StravaRun } from '../src/lib/strava';
+import { supabase } from '../src/lib/supabase';
 import { usePlan } from '../src/state/PlanContext';
 import { c, n1 } from '../src/theme';
 
@@ -42,8 +43,11 @@ function ResultView({ r, all, onEdit }: { r: RaceResult; all: RaceResult[]; onEd
   const pr = isPersonalRecord(r, all);
   const pace = r.timeSec && r.km ? fmtPace(r.timeSec / 60 / r.km) : null;
   return (
-    <Screen footer={<Btn label="Editar" kind="secondary" onPress={onEdit} />}>
-      <Row><IconBtn icon="back" label="Voltar" onPress={back} /></Row>
+    <Screen footer={<Btn label="Editar informações" kind="secondary" onPress={onEdit} />}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <IconBtn icon="back" label="Voltar" onPress={back} />
+        <TextLink onPress={onEdit}>Editar</TextLink>
+      </Row>
       <View style={{ gap: 4 }}>
         <Kicker>{fmtDateLong(r.date).toUpperCase()}{place(r) ? ` · ${place(r).toUpperCase()}` : ''}</Kicker>
         <Display size={28}>{r.name}</Display>
@@ -56,6 +60,7 @@ function ResultView({ r, all, onEdit }: { r: RaceResult; all: RaceResult[]; onEd
           ...(r.position ? [{ label: 'Colocação', value: r.position }] : []),
         ]} />
         {pr ? <T size={13} color={c.accent} weight="semi">🏆 Recorde pessoal nos {pr}</T> : null}
+        {r.shoe ? <T muted size={13}>👟 {r.shoe}</T> : null}
         {r.note ? <T size={13}>“{r.note}”</T> : null}
       </Card>
       {r.stravaId ? <ActivityPanels ids={[r.stravaId]} trail={r.mode === 'trail'} zones={plan?.profile.zones} /> : (
@@ -74,18 +79,28 @@ function ResultForm({ existing, prefill, onDone }: { existing: RaceResult | null
   const [f, setF] = useState({
     date: (base.date ?? null) as string | null, name: base.name ?? '', city: base.city ?? '', country: base.country ?? (existing ? '' : 'Brasil'),
     mode: (base.mode ?? 'road') as Mode, km: base.km ? String(base.km).replace('.', ',') : '', dplus: base.dplus ? String(base.dplus) : '',
-    time: base.timeSec ? fmtRaceTime(base.timeSec) : '', position: existing?.position ?? '', note: existing?.note ?? '',
+    time: base.timeSec ? fmtRaceTime(base.timeSec) : '', position: existing?.position ?? '', note: existing?.note ?? '', shoe: existing?.shoe ?? '',
     stravaId: existing?.stravaId ?? null as number | null,
   });
   const up = (p: Partial<typeof f>) => setF(prev => ({ ...prev, ...p }));
   const [busy, setBusy] = useState(false);
   const [runs, setRuns] = useState<StravaRun[] | null>(null);
   const [searching, setSearching] = useState(false);
+  // Nome da atividade no Strava, quando difere do nome digitado (o atleta escolhe se quer usar)
+  const [stravaName, setStravaName] = useState<string | null>(null);
+  // Tênis já usados em outras provas, para escolher com um toque
+  const shoes = [...new Set(results.map(r => r.shoe?.trim()).filter((x): x is string => !!x))].slice(0, 6);
 
   const km = Number(f.km.replace(',', '.'));
   const timeSec = f.time ? parseRaceTime(f.time, km) : null;
   const error = !f.name.trim() ? 'Dê um nome para a prova.' : !f.date ? 'Escolha a data.' : f.date > today ? 'Para provas futuras, use "Adicionar prova".'
     : !(km > 0) ? 'Informe a distância.' : f.time && !timeSec ? 'Tempo no formato h:mm:ss (ex.: 1:45:12) ou mm:ss.' : '';
+
+  async function useStravaName() {
+    if (!f.stravaId) return;
+    const { data } = await supabase.from('strava_activities').select('name').eq('id', f.stravaId).maybeSingle();
+    if (data?.name) up({ name: data.name }); else notify('Strava', 'Não achei o nome dessa atividade.');
+  }
 
   async function search() {
     if (!f.date) return;
@@ -98,8 +113,9 @@ function ResultForm({ existing, prefill, onDone }: { existing: RaceResult | null
     up({
       stravaId: r.id, km: String(r.km).replace('.', ','), dplus: r.elevGain ? String(r.elevGain) : f.dplus,
       // Em prova vale o tempo total (relógio corrido), não só o tempo em movimento
-      time: fmtRaceTime(r.elapsedSec || r.movingSec), mode: r.sportType === 'TrailRun' ? 'trail' : f.mode, name: f.name || r.name,
+      time: fmtRaceTime(r.elapsedSec || r.movingSec), mode: r.sportType === 'TrailRun' ? 'trail' : f.mode, name: f.name.trim() ? f.name : r.name,
     });
+    setStravaName(f.name.trim() && f.name.trim() !== r.name.trim() ? r.name : null);
     setRuns(null);
   }
 
@@ -109,7 +125,7 @@ function ResultForm({ existing, prefill, onDone }: { existing: RaceResult | null
     try {
       const saved = await saveResult({
         id: existing?.id, date: f.date, name: f.name.trim(), city: f.city.trim() || null, country: f.country.trim() || null, mode: f.mode, km,
-        dplus: Number(f.dplus) || 0, timeSec, position: f.position.trim() || null, note: f.note.trim() || null, stravaId: f.stravaId,
+        dplus: Number(f.dplus) || 0, timeSec, position: f.position.trim() || null, note: f.note.trim() || null, shoe: f.shoe.trim() || null, stravaId: f.stravaId,
       });
       const all = await refreshResults();
       const pr = isPersonalRecord(saved, all);
@@ -131,7 +147,12 @@ function ResultForm({ existing, prefill, onDone }: { existing: RaceResult | null
         <T muted>Fica no seu histórico, mesmo se você trocar de plano. Com o Strava, o app busca a corrida pela data.</T>
       </View>
 
-      <Field label="Nome da prova" value={f.name} onChangeText={v => up({ name: v })} placeholder="ex.: Meia de São Paulo" />
+      <Field label="Nome da prova" value={f.name} onChangeText={v => { up({ name: v }); setStravaName(null); }} placeholder="ex.: Meia de São Paulo" />
+      {stravaName ? (
+        <Pressable accessibilityRole="button" onPress={() => { up({ name: stravaName }); setStravaName(null); }} style={{ marginTop: -6 }}>
+          <T size={13} color={c.accent}>Usar o nome do Strava: “{stravaName}”</T>
+        </Pressable>
+      ) : null}
       <DateField label="Data" value={f.date} onChange={d => { up({ date: d, stravaId: f.date === d ? f.stravaId : null }); setRuns(null); }} max={today} />
 
       {strava?.connected && f.date ? (
@@ -145,6 +166,7 @@ function ResultForm({ existing, prefill, onDone }: { existing: RaceResult | null
               <Btn label="Trocar" kind="secondary" onPress={search} style={{ flex: 1, minHeight: 42 }} />
               <Btn label="Desligar" kind="ghost" onPress={() => up({ stravaId: null })} style={{ flex: 1, minHeight: 42 }} />
             </Row>
+            {!stravaName ? <TextLink onPress={useStravaName}>Usar o nome da atividade do Strava</TextLink> : null}
           ) : <Btn label={searching ? 'Buscando…' : 'Buscar a corrida deste dia'} kind="secondary" onPress={search} disabled={searching} style={{ minHeight: 44 }} />}
           {runs ? (runs.length ? runs.map(r => (
             <Pressable key={r.id} accessibilityRole="button" onPress={() => pick(r)}
@@ -173,6 +195,19 @@ function ResultForm({ existing, prefill, onDone }: { existing: RaceResult | null
         <Field label="Cidade" value={f.city} onChangeText={v => up({ city: v })} placeholder="ex.: Campos do Jordão" />
         <Field label="País" value={f.country} onChangeText={v => up({ country: v })} placeholder="Brasil" />
       </FieldRow>
+      <View style={{ gap: 8 }}>
+        <Field label="Tênis (opcional)" value={f.shoe} onChangeText={v => up({ shoe: v })} placeholder="ex.: Nike Vaporfly 3" />
+        {shoes.length ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+            {shoes.map(sh => (
+              <Pressable key={sh} accessibilityRole="button" onPress={() => up({ shoe: sh })}
+                style={{ paddingHorizontal: 10, height: 30, borderRadius: 15, justifyContent: 'center', borderWidth: 1, borderColor: f.shoe === sh ? c.accent : c.line }}>
+                <T size={12} color={f.shoe === sh ? c.accent : c.ink}>{sh}</T>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+      </View>
       <Field label="Como foi (opcional)" value={f.note} onChangeText={v => up({ note: v })} placeholder="Clima, estratégia, o que aprendeu…" multiline />
       {dup ? <Notice tone="warn">{`Você já tem "${dup.name}" nessa data no histórico.`}</Notice> : null}
 
