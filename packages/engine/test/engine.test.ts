@@ -841,3 +841,24 @@ test('histórico e calendário de provas: junta plano e histórico sem repetir; 
   assert.equal(parseRaceTime('1:45', 21.1), 6300);
   assert.equal(fmtRaceTime(6312), '1:45:12'); assert.equal(fmtRaceTime(2910), '48:30');
 });
+
+import { raceCategory, raceMedals, filterResults, historyTotals } from '../src/index.ts';
+
+test('histórico: categorias, medalhas por categoria, filtro e ordenação', () => {
+  const r = (id: string, date: string, mode: 'road' | 'trail', km: number, timeSec: number | null, dplus = 0): RaceResult => ({ id, date, name: id, mode, km, dplus, timeSec });
+  const list = [
+    r('a', '2024-01-01', 'road', 10, 2800), r('b', '2024-05-01', 'road', 10.1, 2600), r('c', '2025-01-01', 'road', 10, 2700),
+    r('d', '2025-06-01', 'road', 9.95, 2900), r('e', '2025-07-01', 'trail', 55, 36000, 2000), r('f', '2025-08-01', 'road', 50, 18000),
+    r('g', '2025-09-01', 'trail', 21, 9000, 1200), r('h', '2025-10-01', 'trail', 25, null, 900), r('i', '2025-11-01', 'road', 15, 4500),
+  ];
+  assert.deepEqual(['a', 'e', 'f', 'g', 'i'].map(id => raceCategory(list.find(x => x.id === id)!)), ['10k', 'ultra', 'ultra', 'trail', 'other']);
+  const m = raceMedals(list);
+  assert.equal(m.get('b'), 1); assert.equal(m.get('c'), 2); assert.equal(m.get('a'), 3); assert.equal(m.get('d'), undefined);
+  assert.equal(m.get('h'), undefined, 'sem tempo, sem medalha');
+  assert.ok(m.get('e') && m.get('f'));
+  assert.deepEqual(filterResults(list, '10k', 'best').map(x => x.id), ['b', 'c', 'a', 'd']);
+  assert.equal(filterResults(list, 'all', 'recent')[0].id, 'i');
+  assert.equal(filterResults(list, 'all', 'longest')[0].id, 'e');
+  const t = historyTotals(list);
+  assert.equal(t.count, 9); assert.equal(t.ultras, 2); assert.equal(t.dplus, 4100);
+});

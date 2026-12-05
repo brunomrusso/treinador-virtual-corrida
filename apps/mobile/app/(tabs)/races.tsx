@@ -1,6 +1,9 @@
 import { router } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
-import { athleteModel, fmtRaceTime, fmtShort, fmtTime, goalLabel, personalRecords, raceCalendar, raceDayLabel, type CalendarItem, type CalendarKind } from '@tvc/engine';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import {
+  athleteModel, filterResults, fmtPace, fmtRaceTime, fmtShort, fmtTime, goalLabel, historyTotals, personalRecords, RACE_CATEGORIES, raceCalendar, raceCategory, raceDayLabel, raceMedals,
+  type CalendarItem, type CalendarKind, type RaceCategory, type RaceResult, type ResultSort,
+} from '@tvc/engine';
 import { useState } from 'react';
 import { Btn, Card, Display, IconBtn, Notice, Row, Screen, T, PageHeader, TextLink } from '../../src/components/ui';
 import { Icon } from '../../src/components/Icon';
@@ -87,6 +90,7 @@ function RaceCalendar() {
   const inYear = items.filter(i => i.date.startsWith(String(year)));
   const byMonth = MONTHS.map((_, m) => inYear.filter(i => Number(i.date.slice(5, 7)) === m + 1));
   const prs = personalRecords(results);
+  const medals = raceMedals(results);
   const idx = years.indexOf(year);
   const done = inYear.filter(i => i.kind === 'done');
 
@@ -125,7 +129,7 @@ function RaceCalendar() {
       {inYear.length ? byMonth.map((list, m) => list.length ? (
         <View key={m} style={{ gap: 8 }}>
           <T muted size={12} weight="semi">{MONTHS[m].toUpperCase()}</T>
-          {list.map(i => <CalendarRow key={i.key} i={i} today={today} />)}
+          {list.map(i => <CalendarRow key={i.key} i={i} today={today} medal={i.resultId ? medals.get(i.resultId) : undefined} />)}
         </View>
       ) : null) : (
         <View style={{ padding: 16, borderRadius: 18, borderWidth: 1, borderStyle: 'dashed', borderColor: c.line, gap: 6 }}>
@@ -161,6 +165,85 @@ function RaceCalendar() {
           ) : null}
         </Card>
       ) : null}
+
+      {results.length ? <History results={results} medals={medals} /> : null}
+    </View>
+  );
+}
+
+const SORTS: [ResultSort, string][] = [['recent', 'Recentes'], ['best', 'Melhores'], ['longest', 'Mais longas'], ['oldest', 'Antigas']];
+const MEDAL = { 1: '#F5C542', 2: '#C9D1DB', 3: '#D08A4E' } as const;
+
+/** Medalha: 1º, 2º ou 3º melhor da categoria */
+function Medal({ n }: { n: 1 | 2 | 3 }) {
+  return (
+    <View accessibilityLabel={`${n}º melhor na distância`} style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: MEDAL[n], alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ fontFamily: f.semi, fontSize: 11, color: '#1A1A1A' }}>{n}</Text>
+    </View>
+  );
+}
+
+/** Histórico de provas feitas: filtro por distância, ordenação e medalhas dos 3 melhores por categoria. */
+function History({ results, medals }: { results: RaceResult[]; medals: Map<string, 1 | 2 | 3> }) {
+  const [cat, setCat] = useState<RaceCategory | 'all'>('all');
+  const [sort, setSort] = useState<ResultSort>('recent');
+  const counts = new Map<RaceCategory, number>();
+  for (const r of results) counts.set(raceCategory(r), (counts.get(raceCategory(r)) ?? 0) + 1);
+  const cats = RACE_CATEGORIES.filter(x => counts.get(x.id));
+  const list = filterResults(results, cat, sort);
+  const t = historyTotals(list);
+  const chip = (id: RaceCategory | 'all', label: string, n: number) => {
+    const on = cat === id;
+    return (
+      <Pressable key={id} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => setCat(id)}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 34, borderRadius: 17, borderWidth: 1, borderColor: on ? c.accent : c.line, backgroundColor: on ? c.accentSoft : 'transparent' }}>
+        <Text style={{ fontFamily: on ? f.semi : f.medium, fontSize: 13, color: on ? c.accent : c.ink }}>{label}</Text>
+        <Text style={{ fontFamily: f.body, fontSize: 12, color: c.muted }}>{n}</Text>
+      </Pressable>
+    );
+  };
+  return (
+    <View style={{ gap: 12 }}>
+      <View style={{ gap: 2 }}>
+        <Display size={17}>Provas que você fez</Display>
+        <T muted size={12}>{t.count} {t.count === 1 ? 'prova' : 'provas'} · {t.km.toLocaleString('pt-BR')} km{t.dplus ? ` · ${t.dplus.toLocaleString('pt-BR')} m D+` : ''}{t.ultras ? ` · ${t.ultras} ${t.ultras === 1 ? 'ultra' : 'ultras'}` : ''}{t.countries > 1 ? ` · ${t.countries} países` : ''}</T>
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        {chip('all', 'Todas', results.length)}
+        {cats.map(x => chip(x.id, x.label, counts.get(x.id)!))}
+      </ScrollView>
+      <Row style={{ gap: 6 }}>
+        {SORTS.map(([id, label]) => (
+          <Pressable key={id} accessibilityRole="button" accessibilityState={{ selected: sort === id }} onPress={() => setSort(id)} hitSlop={4}
+            style={{ paddingHorizontal: 10, height: 30, borderRadius: 8, justifyContent: 'center', backgroundColor: sort === id ? c.line : 'transparent' }}>
+            <Text style={{ fontFamily: sort === id ? f.semi : f.body, fontSize: 12, color: sort === id ? c.ink : c.muted }}>{label}</Text>
+          </Pressable>
+        ))}
+      </Row>
+      {sort === 'best' && (cat === 'all' || cat === 'trail' || cat === 'ultra' || cat === 'other') ? (
+        <T muted size={11}>Na rua, vale o tempo. Em trail, ultra e outras distâncias, o ritmo por km-esforço (km + D+/100), que compara percursos diferentes.</T>
+      ) : null}
+      {list.map(r => {
+        const pace = r.timeSec ? fmtPace(r.timeSec / 60 / r.km) : null;
+        const where = place(r);
+        return (
+          <Pressable key={r.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/race-result', params: { id: r.id } })}>
+            <Card style={{ paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View style={{ width: 44, alignItems: 'center' }}>
+                {medals.get(r.id) ? <Medal n={medals.get(r.id)!} /> : <Text style={{ fontFamily: f.semi, fontSize: 11, color: c.muted }}>{RACE_CATEGORIES.find(x => x.id === raceCategory(r))!.label}</Text>}
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <T weight="semi" numberOfLines={1}>{r.name}</T>
+                <T muted size={12} numberOfLines={1}>{fmtShort(r.date)} {r.date.slice(0, 4)} · {n1(r.km)} km{r.dplus ? ` · ${r.dplus.toLocaleString('pt-BR')} m D+` : ''}{where ? ` · ${where}` : ''}</T>
+              </View>
+              <View style={{ alignItems: 'flex-end' }}>
+                <Text style={{ fontFamily: f.display, fontSize: 16, color: c.ink }}>{r.timeSec ? fmtRaceTime(r.timeSec) : '—'}</Text>
+                {pace ? <T muted size={11}>{pace}/km</T> : null}
+              </View>
+            </Card>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -172,7 +255,7 @@ function dotStyle(k: CalendarKind) {
   return { borderWidth: 1.5, borderColor: k === 'B' ? c.mid : c.muted };
 }
 
-function CalendarRow({ i, today }: { i: CalendarItem; today: string }) {
+function CalendarRow({ i, today, medal }: { i: CalendarItem; today: string; medal?: 1 | 2 | 3 }) {
   const open = () => {
     if (i.kind === 'done') router.push({ pathname: '/race-result', params: { id: i.resultId! } });
     else if (i.kind === 'unrecorded') router.push({ pathname: '/race-result', params: { id: 'new', from: i.key } });
@@ -195,7 +278,10 @@ function CalendarRow({ i, today }: { i: CalendarItem; today: string }) {
           <T weight="semi" numberOfLines={1}>{i.name}</T>
           <T muted size={12} numberOfLines={1}>{n1(i.km)} km{i.dplus ? ` · ${i.dplus.toLocaleString('pt-BR')} m D+` : ''} · {i.mode === 'trail' ? 'trail' : 'rua'}{where ? ` · ${where}` : ''}</T>
         </View>
-        <T size={13} weight={i.kind === 'done' ? 'semi' : 'regular'} color={i.kind === 'done' ? c.ink : i.kind === 'unrecorded' ? c.mid : c.muted}>{right}</T>
+        <View style={{ alignItems: 'flex-end', gap: 4 }}>
+          {medal ? <Medal n={medal} /> : null}
+          <T size={13} weight={i.kind === 'done' ? 'semi' : 'regular'} color={i.kind === 'done' ? c.ink : i.kind === 'unrecorded' ? c.mid : c.muted}>{right}</T>
+        </View>
       </Card>
     </Pressable>
   );

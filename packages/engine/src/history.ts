@@ -118,3 +118,64 @@ export function parseRaceTime(s: string, km?: number): number | null {
   if (p.length === 2) return km && km > 15 && p[0] < 24 ? p[0] * 3600 + p[1] * 60 : p[0] * 60 + p[1];
   return null;
 }
+
+/** Categoria da prova para filtros e medalhas. Rua nas distâncias oficiais (±3%), ultra acima da maratona, o resto trail ou "outras". */
+export type RaceCategory = '5k' | '10k' | '21k' | '42k' | 'trail' | 'ultra' | 'other';
+export const RACE_CATEGORIES: { id: RaceCategory; label: string }[] = [
+  { id: '5k', label: '5K' }, { id: '10k', label: '10K' }, { id: '21k', label: '21K' }, { id: '42k', label: '42K' },
+  { id: 'trail', label: 'Trail' }, { id: 'ultra', label: 'Ultra' }, { id: 'other', label: 'Outras' },
+];
+
+export function raceCategory(r: Pick<RaceResult, 'km' | 'mode'>): RaceCategory {
+  if (r.km > 42.2 * 1.03) return 'ultra';
+  if (r.mode === 'trail') return 'trail';
+  const near = (d: number) => Math.abs(r.km - d) <= d * 0.03;
+  return near(5) ? '5k' : near(10) ? '10k' : near(21.1) ? '21k' : near(42.2) ? '42k' : 'other';
+}
+
+/**
+ * Valor para comparar provas da mesma categoria (menor = melhor).
+ * Rua: tempo. Trail, ultra e outras: ritmo-esforço (segundos por km-esforço, km + D+/100), que compara percursos diferentes.
+ */
+export function raceScore(r: RaceResult): number | null {
+  if (!r.timeSec) return null;
+  const cat = raceCategory(r);
+  if (cat === '5k' || cat === '10k' || cat === '21k' || cat === '42k') return r.timeSec;
+  return r.timeSec / (r.km + (r.dplus || 0) / 100);
+}
+
+/** Medalhas: 1º, 2º e 3º melhores de cada categoria (só provas com tempo). */
+export function raceMedals(results: RaceResult[]): Map<string, 1 | 2 | 3> {
+  const out = new Map<string, 1 | 2 | 3>();
+  for (const { id } of RACE_CATEGORIES) {
+    results.filter(r => raceCategory(r) === id && raceScore(r) != null)
+      .sort((a, b) => raceScore(a)! - raceScore(b)!)
+      .slice(0, 3).forEach((r, i) => out.set(r.id, (i + 1) as 1 | 2 | 3));
+  }
+  return out;
+}
+
+export type ResultSort = 'recent' | 'oldest' | 'best' | 'longest';
+
+/** Filtra por categoria (ou todas) e ordena. "Melhor" usa o mesmo critério das medalhas. */
+export function filterResults(results: RaceResult[], cat: RaceCategory | 'all', sort: ResultSort): RaceResult[] {
+  const list = results.filter(r => cat === 'all' || raceCategory(r) === cat);
+  const by: Record<ResultSort, (a: RaceResult, b: RaceResult) => number> = {
+    recent: (a, b) => (a.date < b.date ? 1 : -1),
+    oldest: (a, b) => (a.date < b.date ? -1 : 1),
+    best: (a, b) => (raceScore(a) ?? Infinity) - (raceScore(b) ?? Infinity) || (a.date < b.date ? 1 : -1),
+    longest: (a, b) => b.km - a.km || b.dplus - a.dplus,
+  };
+  return [...list].sort(by[sort]);
+}
+
+/** Números do histórico (do filtro atual): provas, km, D+ e ultras. */
+export function historyTotals(results: RaceResult[]) {
+  return {
+    count: results.length,
+    km: Math.round(results.reduce((a, r) => a + r.km, 0)),
+    dplus: results.reduce((a, r) => a + (r.dplus || 0), 0),
+    ultras: results.filter(r => raceCategory(r) === 'ultra').length,
+    countries: new Set(results.map(r => (r.country || 'Brasil').trim().toLowerCase())).size,
+  };
+}
