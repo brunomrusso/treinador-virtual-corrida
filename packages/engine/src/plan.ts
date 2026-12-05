@@ -118,6 +118,7 @@ export function moveSession(st: PlanState, id: string, toDate: ISODate): MoveRes
   if (s.type === 'race') return { state: st, warning: null, error: 'O dia da prova não pode ser mudado aqui.' };
   const other = w.sessions.find(x => x.date === toDate && x.id !== id);
   if (other?.type === 'race') return { state: st, warning: null, error: 'Não dá para trocar com o dia da prova.' };
+  if (other && other.status !== 'pending') return { state: st, warning: null, error: 'Não dá para trocar com um treino já registrado.' };
   if (other) { other.date = s.date; other.moved = true; }
   s.date = toDate; s.moved = true;
   if (s.status === 'skipped') s.status = 'pending';

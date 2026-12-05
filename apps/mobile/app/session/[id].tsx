@@ -5,7 +5,7 @@ import {
   addDays, whySession, hardPaceRange, hrZones, TERRAIN_LABEL, DAY_LONG, DAY_SHORT, estimateMinutes, fmtDuration, fmtPace, freeDaysForMakeup, hrCheck, kmDelta, parseDate, parseTime, previewTest, stepZones, targetLabel, weekday,
   type AthleteProfile, type Feeling, type Session, type Terrain,
 } from '@tvc/engine';
-import { ElevationProfile, IntensityChart } from '../../src/components/Charts';
+import { ElevationProfile, IntensityChart, workoutBlocks } from '../../src/components/Charts';
 import { statusOf } from '../../src/components/SessionRow';
 import { TerrainPicker } from '../../src/components/TerrainPicker';
 import { RouteMap } from '../../src/components/RouteMap';
@@ -15,7 +15,7 @@ import { SplitsChart } from '../../src/components/SplitsChart';
 import { PoweredByStrava } from '../../src/components/StravaBrand';
 import { Icon } from '../../src/components/Icon';
 import { Btn, Card, Choice, Display, Kicker, Segmented, Field, FieldRow, IconBtn, Label, Notice, Row, Screen, Stat, StatGrid, T, Tag } from '../../src/components/ui';
-import { notify } from '../../src/lib/notify';
+import { confirmAction, notify } from '../../src/lib/notify';
 import { stravaActivityUrl, useActivityDetail } from '../../src/lib/strava';
 import { usePlan } from '../../src/state/PlanContext';
 import { c, f, n1 } from '../../src/theme';
@@ -43,7 +43,9 @@ export default function SessionScreen() {
   if (!week || !s) return <Screen><IconBtn icon="back" label="Voltar" onPress={back} /><T>Treino não encontrado.</T></Screen>;
   const st = statusOf(s, today);
   const d = parseDate(s.date);
-  const weekDays = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(week.start, i)).filter(x => x !== s.date && x >= plan.planStart);
+  // Só dá para mudar para hoje ou dias à frente, e sem trocar com um treino já feito
+  const weekDays = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(week.start, i))
+    .filter(x => x !== s.date && x >= plan.planStart && x >= today && !week.sessions.some(y => y.date === x && y.status !== 'pending'));
   const free = freeDaysForMakeup(plan, s.id, today).filter(x => x !== s.date);
   const zones = stepZones(plan.profile, s);
   const testInput = !s.test ? null
@@ -64,7 +66,11 @@ export default function SessionScreen() {
 
   const footer = mode === 'view' ? (
     st === 'done' || st === 'skipped'
-      ? <Btn label="Desfazer" kind="secondary" onPress={async () => { await setStatus(s.id, 'pending'); back(); }} />
+      ? <Btn label={st === 'done' ? 'Desfazer registro' : 'Desfazer'} kind="secondary" onPress={() => {
+          const undo = async () => { await setStatus(s.id, 'pending'); back(); };
+          if (st !== 'done') { undo(); return; }
+          confirmAction('Desfazer o registro?', `O treino volta a ficar pendente e os dados registrados (km, tempo, FC) saem do plano.${s.source === 'strava' ? ' A corrida continua no Strava.' : ''}`, 'Desfazer', undo);
+        }} />
       : <Row>
           {s.type !== 'race' ? <Btn label="Mudar dia" kind="secondary" onPress={() => setMode('move')} style={{ width: 118 }} /> : null}
           <Btn label={s.test ? 'Registrar resultado' : 'Marcar como feito'} onPress={() => setMode(s.test ? 'test' : 'done')} style={{ flex: 1 }} />
@@ -111,10 +117,13 @@ export default function SessionScreen() {
       {st === 'done' ? <DoneSummary s={s} profile={plan.profile} /> : null}
 
       {st === 'done' ? <View style={{ marginTop: 6 }}><Kicker>Como foi planejado</Kicker></View> : null}
-      <Card style={{ borderRadius: 20 }}>
-        <T muted size={12}>{s.terrain === 'trail' && s.dplus ? 'Perfil ilustrativo' : 'Estrutura do treino'}</T>
-        {s.terrain === 'trail' && s.dplus && s.type !== 'quality' ? <ElevationProfile session={s} height={72} /> : <IntensityChart session={s} />}
-      </Card>
+      {/* Treino contínuo (um bloco só) não precisa do gráfico de estrutura: os passos já dizem tudo */}
+      {(s.terrain === 'trail' && s.dplus) || workoutBlocks(s).length > 1 ? (
+        <Card style={{ borderRadius: 20 }}>
+          <T muted size={12}>{s.terrain === 'trail' && s.dplus ? 'Perfil ilustrativo' : 'Estrutura do treino'}</T>
+          {s.terrain === 'trail' && s.dplus && s.type !== 'quality' ? <ElevationProfile session={s} height={72} /> : <IntensityChart session={s} />}
+        </Card>
+      ) : null}
 
       {st !== 'done' ? <TerrainPicker session={s} onChange={t => setTerrain(s.id, t)} /> : null}
 
@@ -178,8 +187,12 @@ export default function SessionScreen() {
       {mode === 'move' ? (
         <Card>
           <Label>Mover para (na mesma semana)</Label>
-          <Choice options={weekDays.map(x => [x, label(x) + (week.sessions.some(y => y.date === x) ? ' ⇄' : '')] as [string, string])} value="" onChange={doMove} columns={4} />
-          <T muted size={12}>⇄ = troca com o treino que já está nesse dia.</T>
+          {weekDays.length ? (
+            <>
+              <Choice options={weekDays.map(x => [x, label(x) + (week.sessions.some(y => y.date === x) ? ' ⇄' : '')] as [string, string])} value="" onChange={doMove} columns={Math.min(4, weekDays.length)} />
+              {weekDays.some(x => week.sessions.some(y => y.date === x)) ? <T muted size={12}>⇄ = troca com o treino que já está nesse dia.</T> : null}
+            </>
+          ) : <T muted size={13}>Não há outro dia livre nesta semana. Se não der para fazer, deixe como está: o plano se ajusta.</T>}
         </Card>
       ) : null}
 
