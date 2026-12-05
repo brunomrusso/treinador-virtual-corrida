@@ -5,7 +5,7 @@ import {
   type CalendarItem, type CalendarKind, type RaceCategory, type RaceResult, type ResultSort,
 } from '@tvc/engine';
 import { useState, type ReactNode } from 'react';
-import { Btn, Card, Display, IconBtn, Notice, Row, Screen, Segmented, T, PageHeader, TextLink } from '../../src/components/ui';
+import { Btn, Card, Display, IconBtn, Notice, Row, Screen, Segmented, T, PageHeader } from '../../src/components/ui';
 import { Icon } from '../../src/components/Icon';
 import { useRaceResults } from '../../src/lib/raceHistory';
 import { usePlan } from '../../src/state/PlanContext';
@@ -36,6 +36,17 @@ export default function Races() {
   );
 }
 
+/** Ação discreta no canto do título da seção ("+ Adicionar") */
+function AddLink({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={10}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, height: 30, borderRadius: 15, borderWidth: 1, borderColor: c.line, opacity: pressed ? 0.6 : 1 })}>
+      <Text style={{ fontFamily: f.semi, fontSize: 16, color: c.accent, marginTop: -2 }}>+</Text>
+      <Text style={{ fontFamily: f.semi, fontSize: 12, color: c.ink }}>{label}</Text>
+    </Pressable>
+  );
+}
+
 /** Seção com título, subtítulo e espaço próprio */
 function Section({ title, subtitle, right, children }: { title: string; subtitle?: string; right?: ReactNode; children: ReactNode }) {
   return (
@@ -53,8 +64,7 @@ function Section({ title, subtitle, right, children }: { title: string; subtitle
 }
 
 function NextRaces({ items }: { items: CalendarItem[] }) {
-  const { plan, today, dropTarget, reset } = usePlan();
-  const [cancelling, setCancelling] = useState(false);
+  const { plan, today } = usePlan();
   const p = plan!.profile;
   const m = athleteModel(p);
   const hasTarget = (p.goal ?? 'race') === 'race';
@@ -89,16 +99,6 @@ function NextRaces({ items }: { items: CalendarItem[] }) {
             <Btn label="Definir uma prova-alvo" icon="flag" onPress={() => router.push({ pathname: '/race', params: { id: 'target' } })} />
           </Card>
         )}
-        {hasTarget ? (cancelling ? (
-          <Card>
-            <T weight="semi">Cancelar a prova-alvo?</T>
-            <T muted size={13}>Para trocar por outra prova, toque em "Editar" acima. Se não vai mais correr nenhuma:</T>
-            <Btn label="Continuar treinando sem prova" onPress={async () => { setCancelling(false); await dropTarget(); }} />
-            <T muted size={12}>Seus treinos feitos continuam no histórico. O plano segue em manutenção, sem data para acabar.</T>
-            <Btn label="Encerrar o ciclo e montar outro plano" kind="secondary" onPress={reset} />
-            <Btn label="Voltar" kind="ghost" onPress={() => setCancelling(false)} />
-          </Card>
-        ) : <TextLink onPress={() => setCancelling(true)}>Cancelar prova-alvo</TextLink>) : null}
       </Section>
 
       {unrecorded.length ? (
@@ -107,14 +107,14 @@ function NextRaces({ items }: { items: CalendarItem[] }) {
         </Section>
       ) : null}
 
-      <Section title={hasTarget ? 'Provas no caminho' : 'Próximas provas'} subtitle="B: importante, com mini-polimento. C: de treino, entra no lugar do treino do dia.">
+      <Section title={hasTarget ? 'Provas no caminho' : 'Próximas provas'} subtitle="B: importante, com mini-polimento. C: de treino, entra no lugar do treino do dia."
+        right={<AddLink label="Adicionar" onPress={() => router.push({ pathname: '/race', params: { id: 'new' } })} />}>
         {upcoming.length ? upcoming.map(i => <CalendarRow key={i.key} i={i} today={today} />) : (
           <View style={{ padding: 16, borderRadius: 18, borderWidth: 1, borderStyle: 'dashed', borderColor: c.line, gap: 4 }}>
             <T weight="semi">{hasTarget ? 'Nenhuma prova antes da alvo' : 'Nenhuma prova marcada'}</T>
             <T muted size={13}>Vai correr uma prova de preparação? Adicione para o plano se ajustar a ela.</T>
           </View>
         )}
-        <Btn label="Adicionar prova" icon="flag" onPress={() => router.push({ pathname: '/race', params: { id: 'new' } })} />
       </Section>
     </>
   );
@@ -123,10 +123,10 @@ function NextRaces({ items }: { items: CalendarItem[] }) {
 function HistoryTab({ results, medals }: { results: RaceResult[]; medals: Map<string, 1 | 2 | 3> }) {
   const prs = personalRecords(results);
   const t = historyTotals(results);
-  const add = <Btn label="Registrar prova que já fiz" kind={results.length ? 'secondary' : 'primary'} onPress={() => router.push({ pathname: '/race-result', params: { id: 'new' } })} />;
+  const openNew = () => router.push({ pathname: '/race-result', params: { id: 'new' } });
   if (!results.length) return (
     <Section title="Seu histórico de provas" subtitle="Guarde as provas que você já correu: tempo, colocação, tênis e, com o Strava, o mapa e as parciais. Ele fica na sua conta, mesmo se você trocar de plano.">
-      {add}
+      <Btn label="Registrar prova que já fiz" onPress={openNew} />
     </Section>
   );
   return (
@@ -139,7 +139,6 @@ function HistoryTab({ results, medals }: { results: RaceResult[]; medals: Map<st
           {t.ultras ? <BigNum value={String(t.ultras)} label={t.ultras === 1 ? 'ultra' : 'ultras'} /> : null}
         </Row>
       </Card>
-      {add}
 
       {prs.road.length || prs.longestTrail ? (
         <Section title="Recordes pessoais">
@@ -166,7 +165,7 @@ function HistoryTab({ results, medals }: { results: RaceResult[]; medals: Map<st
         </Section>
       ) : null}
 
-      <History results={results} medals={medals} />
+      <History results={results} medals={medals} onAdd={openNew} />
     </>
   );
 }
@@ -264,7 +263,7 @@ function Medal({ n }: { n: 1 | 2 | 3 }) {
 }
 
 /** Histórico de provas feitas: filtro por distância, ordenação e medalhas dos 3 melhores por categoria. */
-function History({ results, medals }: { results: RaceResult[]; medals: Map<string, 1 | 2 | 3> }) {
+function History({ results, medals, onAdd }: { results: RaceResult[]; medals: Map<string, 1 | 2 | 3>; onAdd: () => void }) {
   const [cat, setCat] = useState<RaceCategory | 'all'>('all');
   const [sort, setSort] = useState<ResultSort>('recent');
   const counts = new Map<RaceCategory, number>();
@@ -284,10 +283,13 @@ function History({ results, medals }: { results: RaceResult[]; medals: Map<strin
   };
   return (
     <View style={{ gap: 12, marginTop: 8 }}>
-      <View style={{ gap: 2 }}>
-        <Display size={17}>Provas que você fez</Display>
-        {cat !== 'all' ? <T muted size={12}>{t.count} {t.count === 1 ? 'prova' : 'provas'} · {t.km.toLocaleString('pt-BR')} km{t.dplus ? ` · ${t.dplus.toLocaleString('pt-BR')} m D+` : ''}</T> : null}
-      </View>
+      <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Display size={17}>Provas que você fez</Display>
+          {cat !== 'all' ? <T muted size={12}>{t.count} {t.count === 1 ? 'prova' : 'provas'} · {t.km.toLocaleString('pt-BR')} km{t.dplus ? ` · ${t.dplus.toLocaleString('pt-BR')} m D+` : ''}</T> : null}
+        </View>
+        <AddLink label="Registrar" onPress={onAdd} />
+      </Row>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
         {chip('all', 'Todas', results.length)}
         {cats.map(x => chip(x.id, x.label, counts.get(x.id)!))}
@@ -314,7 +316,7 @@ function History({ results, medals }: { results: RaceResult[]; medals: Map<strin
               </View>
               <View style={{ flex: 1, gap: 2 }}>
                 <T weight="semi" numberOfLines={1}>{r.name}</T>
-                <T muted size={12} numberOfLines={1}>{fmtShort(r.date)} {r.date.slice(0, 4)} · {n1(r.km)} km{r.dplus ? ` · ${r.dplus.toLocaleString('pt-BR')} m D+` : ''}{where ? ` · ${where}` : ''}</T>
+                <T muted size={12} numberOfLines={1}>{r.date.slice(8, 10)}/{r.date.slice(5, 7)}/{r.date.slice(2, 4)} · {n1(r.km)} km{r.dplus ? ` · ${r.dplus.toLocaleString('pt-BR')} m D+` : ''}{where ? ` · ${where}` : ''}</T>
               </View>
               <View style={{ alignItems: 'flex-end' }}>
                 <Text style={{ fontFamily: f.display, fontSize: 16, color: c.ink }}>{r.timeSec ? fmtRaceTime(r.timeSec) : '—'}</Text>

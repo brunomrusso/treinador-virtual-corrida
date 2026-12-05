@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { addDays, parseTime, raceWarnings, type Race } from '@tvc/engine';
 import { DateField } from '../src/components/DateField';
-import { Btn, Choice, Display, Field, FieldRow, IconBtn, Label, Notice, Row, Screen, T } from '../src/components/ui';
+import { Btn, Card, Choice, Display, Field, FieldRow, IconBtn, Label, Notice, Row, Screen, T } from '../src/components/ui';
 import { confirmAction } from '../src/lib/notify';
 import { usePlan } from '../src/state/PlanContext';
 import { c } from '../src/theme';
@@ -13,7 +13,8 @@ const ROAD = [5, 10, 21.1, 42.2];
 /** Adicionar/editar uma prova B/C, ou editar a prova alvo (id = "target"). */
 export default function RaceForm() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { plan, today, changeProfile, saveRace, removeRace } = usePlan();
+  const { plan, today, changeProfile, saveRace, removeRace, dropTarget, reset } = usePlan();
+  const [cancelling, setCancelling] = useState(false);
   const p = plan?.profile;
   const isTarget = id === 'target';
   const existing = plan?.races?.find(r => r.id === id);
@@ -109,6 +110,18 @@ export default function RaceForm() {
 
       {existing ? <Btn label="Remover prova" kind="ghost" textColor={c.danger}
         onPress={() => confirmAction('Remover a prova?', 'Os treinos daquela semana voltam ao normal.', 'Remover', async () => { await removeRace(existing.id); back(); })} /> : null}
+
+      {/* Cancelar a prova-alvo fica aqui, fora da tela principal, para não ser tocado sem querer */}
+      {isTarget && (p.goal ?? 'race') === 'race' ? (cancelling ? (
+        <Card>
+          <T weight="semi">Cancelar a prova-alvo?</T>
+          <T muted size={13}>Para trocar por outra prova, é só mudar os dados acima. Se não vai mais correr nenhuma:</T>
+          <Btn label="Continuar treinando sem prova" onPress={async () => { setCancelling(false); await dropTarget(); back(); }} />
+          <T muted size={12}>Seus treinos feitos continuam no histórico. O plano segue em manutenção, sem data para acabar.</T>
+          <Btn label="Encerrar o ciclo e montar outro plano" kind="secondary" onPress={reset} />
+          <Btn label="Voltar" kind="ghost" onPress={() => setCancelling(false)} />
+        </Card>
+      ) : <Btn label="Cancelar prova-alvo" kind="ghost" textColor={c.danger} onPress={() => setCancelling(true)} />) : null}
     </Screen>
   );
 }
