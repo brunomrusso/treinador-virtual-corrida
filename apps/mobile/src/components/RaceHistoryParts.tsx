@@ -60,6 +60,11 @@ export function ProgressionCard({ results }: { results: RaceResult[] }) {
             ))}
           </Svg>
         ) : null}
+        {/* Escala: o mais rápido em cima, o mais lento embaixo */}
+        {w ? <>
+          <Text style={{ position: 'absolute', right: 0, top: y(min) - 16, fontFamily: f.body, fontSize: 10, color: c.muted }}>{fmtRaceTime(min)}</Text>
+          {max > min ? <Text style={{ position: 'absolute', right: 0, top: y(max) + 6, fontFamily: f.body, fontSize: 10, color: c.muted }}>{fmtRaceTime(max)}</Text> : null}
+        </> : null}
         {/* Áreas de toque maiores que os pontos */}
         {w ? pts.map((p, i) => (
           <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={`${p.name}: ${fmtRaceTime(p.timeSec)}`} onPress={() => setSel(p.id)}

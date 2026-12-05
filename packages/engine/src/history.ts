@@ -232,7 +232,7 @@ export function achievements(results: RaceResult[]): Achievement[] {
     count('half', '🥈', 'Primeira meia', 1, cat('21k').length, 'Complete uma meia maratona'),
     count('marathon', '🏛️', 'Maratonista', 1, cat('42k').length, 'Complete uma maratona'),
     count('marathon5', '👑', '5 maratonas', 5, cat('42k').length, 'Cinco maratonas completas'),
-    count('ultra', '⛰️', 'Ultramaratonista', 1, cat('ultra').length, 'Complete uma prova acima de 42 km'),
+    count('ultra', '⛰️', 'Primeira ultra', 1, cat('ultra').length, 'Complete uma prova acima de 42 km'),
     count('ultra100', '💯', '100 km', 1, results.filter(r => r.km >= 100).length, 'Complete uma prova de 100 km ou mais'),
     { id: 'sub50', icon: '⚡', title: '10 km sub-50', desc: '10 km abaixo de 50 minutos', done: best('10k') < 50 * 60 },
     { id: 'sub2', icon: '⏱️', title: 'Meia sub-2h', desc: 'Meia maratona abaixo de 2 horas', done: best('21k') < 2 * 3600 },
