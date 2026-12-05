@@ -105,3 +105,7 @@ export async function loadRoutes(ids: number[]): Promise<string[]> {
 
 /** A última consulta direta ao Strava foi há mais de `hours` horas? (o webhook pode ter perdido algo) */
 export const isStale = (lastSyncAt: string | null, hours = 6) => !lastSyncAt || Date.now() - new Date(lastSyncAt).getTime() > hours * 3600_000;
+
+/** Corrida do Strava num dia (para ligar a uma prova do histórico) */
+export interface StravaRun { id: number; name: string; sportType: string; km: number; movingSec: number; elapsedSec: number; elevGain: number; avgHr: number | null; isRace: boolean; hasGps: boolean }
+export const stravaFindRuns = (date: string) => call<{ runs: StravaRun[] }>({ action: 'find', date }).then(r => r.runs);

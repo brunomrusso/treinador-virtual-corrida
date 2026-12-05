@@ -813,3 +813,31 @@ test('regenerar no meio da semana mantém o treino mudado de dia; conserto recol
   assert.equal(restoreLostMoved(fixed, free), fixed, 'roda uma vez só');
   assert.ok(wEnd(w.start) >= free);
 });
+
+import { raceCalendar, personalRecords, isPersonalRecord, parseRaceTime, fmtRaceTime, type RaceResult } from '../src/index.ts';
+
+test('histórico e calendário de provas: junta plano e histórico sem repetir; recordes; tempos', () => {
+  const st = createPlan({ ...half, raceName: 'Meia do Rio', raceCity: 'Rio de Janeiro', raceCountry: 'Brasil' }, TODAY);
+  const withB = { ...st, races: [{ id: 'b1', name: '10k Teste', date: addDays(TODAY, 20), mode: 'road' as const, km: 10, priority: 'B' as const, city: 'Niterói' }] };
+  const hist: RaceResult[] = [
+    { id: 'h1', date: '2025-05-10', name: '10k A', mode: 'road', km: 10, dplus: 0, timeSec: 2700 },
+    { id: 'h2', date: '2025-09-10', name: '10k B', mode: 'road', km: 10.05, dplus: 0, timeSec: 2580 },
+    { id: 'h3', date: '2025-07-01', name: 'Ultra', mode: 'trail', km: 55, dplus: 2000, timeSec: 36000 },
+  ];
+  const cal = raceCalendar(withB, hist, TODAY);
+  assert.deepEqual(cal.map(x => x.kind), ['done', 'done', 'done', 'B', 'target']);
+  assert.equal(cal.at(-1)!.city, 'Rio de Janeiro');
+  // passou a data da B sem resultado → "sem registro"; registrando no histórico, não repete
+  const later = addDays(TODAY, 25);
+  assert.equal(raceCalendar(withB, hist, later).find(x => x.raceId === 'b1')!.kind, 'unrecorded');
+  const rec = [...hist, { id: 'h4', date: addDays(TODAY, 20), name: '10k Teste', mode: 'road' as const, km: 10, dplus: 0, timeSec: 2500 }];
+  assert.equal(raceCalendar(withB, rec, later).filter(x => x.date === addDays(TODAY, 20)).length, 1);
+  const pr = personalRecords(rec);
+  assert.equal(pr.road.length, 1); assert.equal(pr.road[0].timeSec, 2500); assert.equal(pr.longestTrail!.id, 'h3');
+  assert.equal(isPersonalRecord(rec[3], rec), '10 km');
+  assert.equal(isPersonalRecord(hist[0], hist), null);
+  assert.equal(parseRaceTime('1:45:12'), 6312);
+  assert.equal(parseRaceTime('48:30', 10), 2910);
+  assert.equal(parseRaceTime('1:45', 21.1), 6300);
+  assert.equal(fmtRaceTime(6312), '1:45:12'); assert.equal(fmtRaceTime(2910), '48:30');
+});

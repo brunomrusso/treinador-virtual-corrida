@@ -17,3 +17,4 @@ export * from './why.ts';
 export * from './splits.ts';
 export * from './goals.ts';
 export * from './fitness.ts';
+export * from './history.ts';

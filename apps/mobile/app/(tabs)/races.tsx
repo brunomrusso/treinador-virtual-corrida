@@ -1,12 +1,14 @@
 import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
-import { athleteModel, fmtShort, fmtTime, goalLabel, raceDayLabel, recoveryDays, type Race } from '@tvc/engine';
+import { athleteModel, fmtRaceTime, fmtShort, fmtTime, goalLabel, personalRecords, raceCalendar, raceDayLabel, type CalendarItem, type CalendarKind } from '@tvc/engine';
 import { useState } from 'react';
-import { Btn, Card, Display, Row, Screen, T, PageHeader, TextLink } from '../../src/components/ui';
+import { Btn, Card, Display, IconBtn, Notice, Row, Screen, T, PageHeader, TextLink } from '../../src/components/ui';
+import { Icon } from '../../src/components/Icon';
+import { useRaceResults } from '../../src/lib/raceHistory';
 import { usePlan } from '../../src/state/PlanContext';
-import { c, f } from '../../src/theme';
+import { c, f, n1 } from '../../src/theme';
 
-/** Calendário de provas: a prova alvo (A) e as provas B/C do ciclo. */
+/** Provas: a prova alvo (A), o calendário do ano (B/C e histórico) e os recordes pessoais. */
 export default function Races() {
   const { plan, today, dropTarget, reset } = usePlan();
   const [cancelling, setCancelling] = useState(false);
@@ -14,10 +16,6 @@ export default function Races() {
   const hasTarget = (plan.profile.goal ?? 'race') === 'race';
   const p = plan.profile;
   const m = athleteModel(p);
-  const all = plan.weeks.flatMap(w => w.sessions);
-  const races = [...(plan.races ?? [])].sort((a, b) => (a.date < b.date ? -1 : 1));
-  const upcoming = races.filter(r => r.date >= today);
-  const past = races.filter(r => r.date < today);
   const goal = m.goalMin ? `Meta ${fmtTime(m.goalMin)}` : `Previsão hoje ${fmtTime(m.predicted)}`;
 
   return (
@@ -34,7 +32,7 @@ export default function Races() {
               <T muted size={12}>{raceDayLabel(p.raceDate, today)}</T>
             </Row>
             <Display size={24}>{p.raceName || (m.trail ? 'Prova de trail' : 'Prova alvo')}</Display>
-            <T muted size={14}>{fmtShort(p.raceDate)} · {m.trail ? `${m.raceKm} km · ${m.dplus} m D+ · trail` : `${m.raceKm} km · rua`}</T>
+            <T muted size={14}>{fmtShort(p.raceDate)} · {m.trail ? `${m.raceKm} km · ${m.dplus} m D+ · trail` : `${m.raceKm} km · rua`}{place({ city: p.raceCity, country: p.raceCountry }) ? ` · ${place({ city: p.raceCity, country: p.raceCountry })}` : ''}</T>
             <Row style={{ justifyContent: 'space-between' }}>
               <T size={13} color={c.accent}>{goal}</T>
               <T muted size={13}>Editar ›</T>
@@ -62,32 +60,7 @@ export default function Races() {
         </Card>
       )}
 
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Display size={17}>{hasTarget ? 'Próximas provas no ciclo' : 'Provas no caminho (B e C)'}</Display>
-        <T muted size={13}>{upcoming.length}</T>
-      </Row>
-      {upcoming.length ? upcoming.map(r => <RaceRow key={r.id} r={r} today={today} />) : (
-        <View style={{ padding: 16, borderRadius: 18, borderWidth: 1, borderStyle: 'dashed', borderColor: c.line, gap: 6 }}>
-          <T weight="semi">{hasTarget ? 'Nenhuma prova antes da alvo' : 'Nenhuma prova no calendário'}</T>
-          <T muted size={13}>Vai correr uma prova de preparação? Adicione aqui: como B (importante, com mini-polimento) ou C (de treino).</T>
-        </View>
-      )}
-      <Btn label="Adicionar prova" icon="flag" onPress={() => router.push({ pathname: '/race', params: { id: 'new' } })} />
-
-      {past.length ? <>
-        <Display size={17}>Provas realizadas</Display>
-        {past.map(r => {
-          const s = all.find(x => x.raceId === r.id);
-          return (
-            <Card key={r.id} style={{ paddingVertical: 12 }}>
-              <Row style={{ justifyContent: 'space-between' }}>
-                <View style={{ flex: 1 }}><T weight="semi">{r.name || 'Prova'}</T><T muted size={12}>{fmtShort(r.date)} · {r.km} km</T></View>
-                <T size={13} color={s?.status === 'done' ? c.accent : c.muted}>{s?.status === 'done' ? (s.realMin ? `${fmtTime(Number(s.realMin))}` : 'Feita') : 'Sem registro'}</T>
-              </Row>
-            </Card>
-          );
-        })}
-      </> : null}
+      <RaceCalendar />
     </Screen>
   );
 }
@@ -98,24 +71,138 @@ function PriorityBadge({ p }: { p: 'A' | 'B' | 'C' }) {
   return <Text style={{ alignSelf: 'flex-start', fontFamily: f.semi, fontSize: 11, letterSpacing: 0.5, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, overflow: 'hidden', backgroundColor: bg, color: p === 'C' ? c.ink : c.accentInk }}>{label}</Text>;
 }
 
-function RaceRow({ r, today }: { r: Race; today: string }) {
-  const rec = recoveryDays(r);
+const MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+const MON = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
+const place = (r: { city?: string | null; country?: string | null }) => [r.city, r.country && r.country !== 'Brasil' ? r.country : null].filter(Boolean).join(', ');
+
+/** Calendário do ano: provas feitas (histórico), passadas sem registro e as próximas (alvo, B, C). */
+function RaceCalendar() {
+  const { plan, today } = usePlan();
+  const { results, error } = useRaceResults();
+  const items = raceCalendar(plan, results, today);
+  const thisYear = Number(today.slice(0, 4));
+  const years = [...new Set([thisYear, ...items.map(i => Number(i.date.slice(0, 4)))])].sort();
+  const nextUp = items.find(i => i.date >= today);
+  const [year, setYear] = useState(() => (items.some(i => i.date.startsWith(String(thisYear))) || !nextUp ? thisYear : Number(nextUp.date.slice(0, 4))));
+  const inYear = items.filter(i => i.date.startsWith(String(year)));
+  const byMonth = MONTHS.map((_, m) => inYear.filter(i => Number(i.date.slice(5, 7)) === m + 1));
+  const prs = personalRecords(results);
+  const idx = years.indexOf(year);
+  const done = inYear.filter(i => i.kind === 'done');
+
   return (
-    <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/race', params: { id: r.id } })}>
-      <Card style={{ paddingVertical: 14 }}>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <PriorityBadge p={r.priority} />
-          <T muted size={12}>{raceDayLabel(r.date, today)}</T>
+    <View style={{ gap: 12 }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Display size={17}>Calendário</Display>
+        <Row style={{ gap: 4 }}>
+          <IconBtn icon="back" label="Ano anterior" onPress={() => setYear(idx > 0 ? years[idx - 1] : year - 1)} />
+          <Text style={{ fontFamily: f.display, fontSize: 17, color: c.ink, minWidth: 48, textAlign: 'center' }}>{year}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Próximo ano" onPress={() => setYear(idx >= 0 && idx < years.length - 1 ? years[idx + 1] : year + 1)}
+            style={{ width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, transform: [{ scaleX: -1 }] }}>
+            <Icon name="back" size={18} color={c.ink} />
+          </Pressable>
         </Row>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <View style={{ flex: 1 }}>
-            <T weight="semi" size={16}>{r.name || 'Prova'}</T>
-            <T muted size={13}>{fmtShort(r.date)} · {r.km} km{r.dplus ? ` · ${r.dplus} m D+` : ''} · {r.mode === 'trail' ? 'trail' : 'rua'}</T>
-          </View>
-          <T muted size={16}>›</T>
-        </Row>
-        <T muted size={12}>{r.priority === 'B' ? `Treinos mais leves nos 2 dias antes e ${rec} dias de recuperação depois.` : `Entra no lugar do treino do dia; ${rec} ${rec === 1 ? 'dia leve' : 'dias leves'} depois.`}</T>
+      </Row>
+
+      {/* Ano em 12 colunas: um ponto por prova (verde = feita, contorno = futura) */}
+      <Card style={{ paddingVertical: 12 }}>
+        <View style={{ flexDirection: 'row' }}>
+          {byMonth.map((list, m) => {
+            const cur = year === thisYear && m === Number(today.slice(5, 7)) - 1;
+            return (
+              <View key={m} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
+                <Text style={{ fontSize: 10, fontFamily: cur ? f.semi : f.body, color: cur ? c.accent : c.muted }}>{MON[m][0]}</Text>
+                <View style={{ gap: 3, minHeight: 26, alignItems: 'center' }}>
+                  {list.slice(0, 3).map(i => <View key={i.key} style={{ width: 8, height: 8, borderRadius: 4, ...dotStyle(i.kind) }} />)}
+                </View>
+              </View>
+            );
+          })}
+        </View>
+        <T muted size={12}>{done.length ? `${done.length} ${done.length === 1 ? 'prova feita' : 'provas feitas'} em ${year}` : `Nenhuma prova registrada em ${year}`}{inYear.length - done.length ? ` · ${inYear.length - done.length} no calendário` : ''}</T>
+      </Card>
+
+      {inYear.length ? byMonth.map((list, m) => list.length ? (
+        <View key={m} style={{ gap: 8 }}>
+          <T muted size={12} weight="semi">{MONTHS[m].toUpperCase()}</T>
+          {list.map(i => <CalendarRow key={i.key} i={i} today={today} />)}
+        </View>
+      ) : null) : (
+        <View style={{ padding: 16, borderRadius: 18, borderWidth: 1, borderStyle: 'dashed', borderColor: c.line, gap: 6 }}>
+          <T weight="semi">Nada em {year}</T>
+          <T muted size={13}>{year < thisYear ? 'Registre as provas que você já correu: com o Strava, o app busca a corrida pela data.' : 'Adicione as provas que pretende correr. Antes da prova alvo, entram no plano como B (importante) ou C (de treino).'}</T>
+        </View>
+      )}
+      {error ? <Notice tone="warn">{`Não foi possível carregar o histórico: ${error}`}</Notice> : null}
+
+      <Row style={{ gap: 8 }}>
+        <Btn label="Adicionar prova" icon="flag" onPress={() => router.push({ pathname: '/race', params: { id: 'new' } })} style={{ flex: 1 }} />
+        <Btn label="Já fiz uma" kind="secondary" onPress={() => router.push({ pathname: '/race-result', params: { id: 'new' } })} style={{ flex: 1 }} />
+      </Row>
+
+      {prs.road.length || prs.longestTrail ? (
+        <Card>
+          <Display size={17}>Recordes pessoais</Display>
+          {prs.road.map(r => (
+            <Pressable key={r.label} accessibilityRole="button" onPress={() => router.push({ pathname: '/race-result', params: { id: r.resultId } })}>
+              <Row style={{ justifyContent: 'space-between', paddingVertical: 4 }}>
+                <View style={{ flex: 1 }}><T size={14}>{r.label}</T><T muted size={12}>{r.name} · {fmtShort(r.date)}</T></View>
+                <Text style={{ fontFamily: f.display, fontSize: 18, color: c.accent }}>{fmtRaceTime(r.timeSec)}</Text>
+              </Row>
+            </Pressable>
+          ))}
+          {prs.longestTrail ? (
+            <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/race-result', params: { id: prs.longestTrail!.id } })}>
+              <Row style={{ justifyContent: 'space-between', paddingVertical: 4 }}>
+                <View style={{ flex: 1 }}><T size={14}>Trail mais longo</T><T muted size={12}>{prs.longestTrail.name} · {fmtShort(prs.longestTrail.date)}</T></View>
+                <Text style={{ fontFamily: f.display, fontSize: 18, color: c.ink }}>{n1(prs.longestTrail.km)} km</Text>
+              </Row>
+            </Pressable>
+          ) : null}
+        </Card>
+      ) : null}
+    </View>
+  );
+}
+
+function dotStyle(k: CalendarKind) {
+  if (k === 'done') return { backgroundColor: c.easy };
+  if (k === 'target') return { backgroundColor: c.accent };
+  if (k === 'unrecorded') return { borderWidth: 1.5, borderColor: c.mid, borderStyle: 'dashed' as const };
+  return { borderWidth: 1.5, borderColor: k === 'B' ? c.mid : c.muted };
+}
+
+function CalendarRow({ i, today }: { i: CalendarItem; today: string }) {
+  const open = () => {
+    if (i.kind === 'done') router.push({ pathname: '/race-result', params: { id: i.resultId! } });
+    else if (i.kind === 'unrecorded') router.push({ pathname: '/race-result', params: { id: 'new', from: i.key } });
+    else router.push({ pathname: '/race', params: { id: i.target ? 'target' : i.raceId! } });
+  };
+  const [, mm, dd] = i.date.split('-');
+  const where = place(i);
+  const right = i.kind === 'done' ? (i.timeSec ? fmtRaceTime(i.timeSec) : 'feita')
+    : i.kind === 'unrecorded' ? 'registrar'
+    : raceDayLabel(i.date, today);
+  return (
+    <Pressable accessibilityRole="button" onPress={open}>
+      <Card highlight={i.kind === 'target'} style={{ paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ width: 44, alignItems: 'center' }}>
+          <Text style={{ fontFamily: f.display, fontSize: 20, color: c.ink }}>{Number(dd)}</Text>
+          <Text style={{ fontFamily: f.semi, fontSize: 10, color: c.muted }}>{MON[Number(mm) - 1]}</Text>
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <KindLabel k={i.kind} />
+          <T weight="semi" numberOfLines={1}>{i.name}</T>
+          <T muted size={12} numberOfLines={1}>{n1(i.km)} km{i.dplus ? ` · ${i.dplus.toLocaleString('pt-BR')} m D+` : ''} · {i.mode === 'trail' ? 'trail' : 'rua'}{where ? ` · ${where}` : ''}</T>
+        </View>
+        <T size={13} weight={i.kind === 'done' ? 'semi' : 'regular'} color={i.kind === 'done' ? c.ink : i.kind === 'unrecorded' ? c.mid : c.muted}>{right}</T>
       </Card>
     </Pressable>
   );
+}
+
+function KindLabel({ k }: { k: CalendarKind }) {
+  const [label, color] = k === 'done' ? ['FEITA', c.easy] : k === 'target' ? ['PROVA ALVO', c.accent] : k === 'B' ? ['B · IMPORTANTE', c.mid]
+    : k === 'C' ? ['C · DE TREINO', c.muted] : ['SEM RESULTADO', c.mid];
+  return <Text style={{ fontFamily: f.semi, fontSize: 10, letterSpacing: 0.5, color }}>{label}</Text>;
 }

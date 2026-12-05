@@ -33,7 +33,7 @@ export default function Onboarding() {
   const [f, setF] = useState({
     years: 2, weeklyKm: '', longestKm: '', longestEverKm: '', returning: false, pastWeeklyKm: '', monthsOff: '',
     recentDist: 10, recentTime: '', recentInjury: false, level: 'int' as Level, levelTouched: false,
-    mode: 'road' as 'road' | 'trail', goalDist: 21.1, trailKm: '', trailDplus: '', raceName: '',
+    mode: 'road' as 'road' | 'trail', goalDist: 21.1, trailKm: '', trailDplus: '', raceName: '', raceCity: '', raceCountry: 'Brasil',
     raceDate: null as string | null, goalTime: '',
     goal: 'race' as Goal, weeks: 12, maintainKm: '',
     daysPerWeek: 4, availDays: [1, 3, 5, 6], longDay: 6, release: 'weekly' as 'weekly' | 'monthly',
@@ -164,6 +164,10 @@ export default function Onboarding() {
 
         {f.goal === 'race' ? <>
           <Field label="Nome da prova" value={f.raceName} onChangeText={v => up({ raceName: v })} placeholder="ex.: KTR Campos do Jordão" />
+          <FieldRow>
+            <Field label="Cidade (opcional)" value={f.raceCity} onChangeText={v => up({ raceCity: v })} placeholder="ex.: Campos do Jordão" />
+            <Field label="País" value={f.raceCountry} onChangeText={v => up({ raceCountry: v })} placeholder="Brasil" />
+          </FieldRow>
           <DateField label="Data da prova" value={f.raceDate} onChange={d => up({ raceDate: d })} min={addDays(today, 14)} />
         </> : null}
 
@@ -219,7 +223,7 @@ function Review({ profile, today }: { profile: AthleteProfile; today: string }) 
 }
 
 /** Distância, nome, meta e volume conforme o objetivo escolhido. */
-function goalFields(f: { goal: Goal; mode: 'road' | 'trail'; goalDist: number; trailKm: string; trailDplus: string; raceName: string; goalTime: string; maintainKm: string; weeklyKm: string }): Partial<AthleteProfile> & Pick<AthleteProfile, 'mode'> {
+function goalFields(f: { goal: Goal; mode: 'road' | 'trail'; goalDist: number; trailKm: string; trailDplus: string; raceName: string; raceCity: string; raceCountry: string; goalTime: string; maintainKm: string; weeklyKm: string }): Partial<AthleteProfile> & Pick<AthleteProfile, 'mode'> {
   if (f.goal === 'start') return { goal: 'start', mode: 'road', goalDist: 5 };
   if (f.goal === 'maintain') {
     const trail = f.mode === 'trail';
@@ -227,7 +231,7 @@ function goalFields(f: { goal: Goal; mode: 'road' | 'trail'; goalDist: number; t
       maintainKm: num(f.maintainKm) || num(f.weeklyKm) || DEFAULT_VOLUME.int };
   }
   const base = { mode: f.mode, goalDist: f.mode === 'road' ? f.goalDist : undefined, trailKm: num(f.trailKm), trailDplus: num(f.trailDplus), goalTime: f.goalTime || undefined };
-  return f.goal === 'improve' ? { ...base, goal: 'improve' } : { ...base, goal: 'race', raceName: f.raceName.trim() || undefined };
+  return f.goal === 'improve' ? { ...base, goal: 'improve' } : { ...base, goal: 'race', raceName: f.raceName.trim() || undefined, raceCity: f.raceCity.trim() || undefined, raceCountry: f.raceCity.trim() ? f.raceCountry.trim() || undefined : undefined };
 }
 
 const num = (s: string) => (s.trim() === '' ? undefined : Number(s.replace(',', '.')));

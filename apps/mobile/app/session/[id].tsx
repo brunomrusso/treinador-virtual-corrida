@@ -1,22 +1,17 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Linking, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import {
-  addDays, whySession, hardPaceRange, hrZones, TERRAIN_LABEL, DAY_LONG, DAY_SHORT, estimateMinutes, fmtDuration, fmtPace, freeDaysForMakeup, hrCheck, kmDelta, parseDate, parseTime, previewTest, stepZones, targetLabel, weekday,
+  addDays, whySession, hardPaceRange, TERRAIN_LABEL, DAY_LONG, DAY_SHORT, estimateMinutes, fmtDuration, fmtPace, freeDaysForMakeup, hrCheck, kmDelta, parseDate, parseTime, previewTest, stepZones, targetLabel, weekday,
   type AthleteProfile, type Feeling, type Session, type Terrain,
 } from '@tvc/engine';
 import { ElevationProfile, IntensityChart, workoutBlocks } from '../../src/components/Charts';
 import { statusOf } from '../../src/components/SessionRow';
 import { TerrainPicker } from '../../src/components/TerrainPicker';
-import { RouteMap } from '../../src/components/RouteMap';
-import { LiveMap, type Selection } from '../../src/components/LiveMap';
-import { canUseLiveMap } from '../../src/lib/mapbox';
-import { SplitsChart } from '../../src/components/SplitsChart';
-import { PoweredByStrava } from '../../src/components/StravaBrand';
+import { ActivityPanels } from '../../src/components/ActivityPanels';
 import { Icon } from '../../src/components/Icon';
 import { Btn, Card, Choice, Display, Kicker, Segmented, Field, FieldRow, IconBtn, Label, Notice, Row, Screen, Stat, StatGrid, T, Tag } from '../../src/components/ui';
 import { confirmAction, notify } from '../../src/lib/notify';
-import { stravaActivityUrl, useActivityDetail } from '../../src/lib/strava';
 import { usePlan } from '../../src/state/PlanContext';
 import { c, f, n1 } from '../../src/theme';
 
@@ -226,17 +221,9 @@ const FEELING_LABEL: Record<Feeling, string> = { easy: 'Fácil demais', ok: 'Na 
 
 /** Resumo do que foi feito: planejado × feito, sensação, observação e link para o Strava. */
 /** Treinos cujo mapa interativo já foi aberto nesta sessão do app: ao voltar, abre direto. */
-const liveOpened = new Set<string>();
 
 function DoneSummary({ s, profile }: { s: Session; profile: AthleteProfile }) {
   const { setRealTerrain } = usePlan();
-  // Mapa e gráficos compartilham o cursor (dedo nos gráficos → ponto no mapa) e o trecho em destaque
-  const [cursorIdx, setCursorIdx] = useState<number | null>(null);
-  const [selection, setSelection] = useState<Selection | null>(null);
-  const detail = useActivityDetail(s.activityIds);
-  const mapKey = s.activityIds?.join(',') ?? '';
-  const [liveOpen, setLiveOpen] = useState(() => liveOpened.has(mapKey));
-  const hasLive = canUseLiveMap() && (detail.data?.profile.filter(p => p[4] != null).length ?? 0) > 1;
   const delta = kmDelta(s);
   const deltaText = delta == null || Math.abs(delta) < 0.3 ? 'como planejado' : delta > 0 ? `${delta} km a mais` : `${Math.abs(delta)} km a menos`;
   const strava = !!s.activityIds?.length;
@@ -281,26 +268,7 @@ function DoneSummary({ s, profile }: { s: Session; profile: AthleteProfile }) {
         </View>
       </Card>
 
-      {strava ? (
-        <Card>
-          <Display size={15}>Percurso</Display>
-          {hasLive && liveOpen
-            ? <LiveMap profile={detail.data!.profile} mapStyle={where === 'trail' ? 'outdoors' : 'dark'} hrZones={hrZones(profile.zones)}
-                cursor={cursorIdx} selection={selection} />
-            : <RouteMap activityIds={s.activityIds!} style={where === 'trail' ? 'outdoors' : 'dark'}
-                onOpenLive={hasLive ? () => { liveOpened.add(mapKey); setLiveOpen(true); } : undefined} />}
-        </Card>
-      ) : null}
-      {strava ? <SplitsChart activityIds={s.activityIds!} preferLaps={s.type === 'quality'}
-        target={target} hrZones={hrZones(profile.zones)}
-        sharedCursor={{ index: cursorIdx, onChange: setCursorIdx }}
-        selection={selection} onSelect={hasLive && liveOpen ? setSelection : undefined} /> : null}
-      {strava ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 4 }}>
-          <Text accessibilityRole="link" onPress={() => Linking.openURL(stravaActivityUrl(s.activityIds![0]))} style={{ color: '#FC5200', fontFamily: f.semi, fontSize: 14, textDecorationLine: 'underline' }}>View on Strava</Text>
-          <PoweredByStrava />
-        </View>
-      ) : null}
+      {strava ? <ActivityPanels ids={s.activityIds!} trail={where === 'trail'} zones={profile.zones} preferLaps={s.type === 'quality'} target={target} /> : null}
     </>
   );
 }

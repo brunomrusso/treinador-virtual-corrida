@@ -7,6 +7,7 @@
 //   status                                → { connected, athleteName, lastSyncAt }
 //   sync { after? (YYYY-MM-DD) }          → { activities: [...] }   corridas desde `after`
 //   detail { id }                         → { splits, laps }   parciais por km e voltas (busca no Strava 1 vez e guarda)
+//   find { date (YYYY-MM-DD) }            → { runs: [...] }   corridas daquele dia (para o histórico de provas; guarda no banco)
 //   disconnect                            → { ok }
 //
 // Segredos necessários (Supabase → Edge Functions → Secrets): STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET.
@@ -201,6 +202,29 @@ Deno.serve(async req => {
         return json({ ...out, ...patch });
       }
 
+      case 'find': {
+        const date = String(body.date ?? '');
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return json({ error: 'data inválida' }, 400);
+        const { data: conn } = await admin.from('strava_connections').select('*').eq('user_id', user.id).maybeSingle<Conn>();
+        if (!conn) return json({ error: 'Strava não conectado' }, 400);
+        const token = await freshToken(conn);
+        // Janela larga (fuso): um dia antes até dois depois; filtra pela data local da atividade
+        const t0 = Math.floor(new Date(`${date}T00:00:00Z`).getTime() / 1000);
+        const res = await fetch(`https://www.strava.com/api/v3/athlete/activities?after=${t0 - 86400}&before=${t0 + 2 * 86400}&per_page=50`, { headers: { Authorization: `Bearer ${token}` } });
+        if (res.status === 401) return json({ error: 'O acesso ao Strava expirou. Conecte de novo.' }, 401);
+        if (res.status === 429) return json({ error: 'O Strava pediu uma pausa. Tente daqui a alguns minutos.' }, 429);
+        const list = await res.json();
+        if (!Array.isArray(list)) throw new Error('Resposta inesperada do Strava');
+        const day = list.filter((a: any) => String(a.start_date_local).slice(0, 10) === date && RUN_TYPES.includes(a.sport_type ?? a.type));
+        if (day.length) await admin.from('strava_activities').upsert(day.map((a: any) => activityRow(a, user.id, conn.athlete_id)));
+        return json({ runs: day.map((a: any) => ({
+          id: a.id, name: a.name, sportType: a.sport_type ?? a.type, km: Math.round((a.distance ?? 0) / 10) / 100,
+          movingSec: a.moving_time ?? 0, elapsedSec: a.elapsed_time ?? 0, elevGain: Math.round(a.total_elevation_gain ?? 0),
+          avgHr: a.has_heartrate && a.average_heartrate ? Math.round(a.average_heartrate) : null,
+          isRace: a.workout_type === 1, hasGps: !!a.map?.summary_polyline,
+        })) });
+      }
+
       case 'disconnect': {
         const { data: conn } = await admin.from('strava_connections').select('*').eq('user_id', user.id).maybeSingle<Conn>();
         if (conn) {
@@ -208,6 +232,7 @@ Deno.serve(async req => {
           await admin.from('strava_connections').delete().eq('user_id', user.id);
         }
         await admin.from('strava_activities').delete().eq('user_id', user.id); // dado do Strava sai junto
+        await admin.from('race_results').update({ strava_id: null }).eq('user_id', user.id); // provas do histórico ficam, sem o vínculo
         return json({ ok: true });
       }
 

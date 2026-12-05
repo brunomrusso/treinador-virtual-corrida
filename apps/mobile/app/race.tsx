@@ -18,12 +18,12 @@ export default function RaceForm() {
   const isTarget = id === 'target';
   const existing = plan?.races?.find(r => r.id === id);
   const init = isTarget && p
-    ? { name: p.raceName ?? '', mode: p.mode, km: String(p.mode === 'trail' ? p.trailKm ?? '' : p.goalDist ?? ''), dplus: String(p.trailDplus ?? ''),
+    ? { name: p.raceName ?? '', city: p.raceCity ?? '', country: p.raceCountry ?? '', mode: p.mode, km: String(p.mode === 'trail' ? p.trailKm ?? '' : p.goalDist ?? ''), dplus: String(p.trailDplus ?? ''),
         // sem prova-alvo ainda (manter/evoluir/começar): a data começa em branco
         date: ((p.goal ?? 'race') === 'race' ? p.raceDate : null) as string | null, goal: p.goalTime ?? '', priority: 'B' as 'B' | 'C' }
     : existing
-      ? { name: existing.name, mode: existing.mode, km: String(existing.km), dplus: String(existing.dplus ?? ''), date: existing.date as string | null, goal: existing.goalTime ?? '', priority: existing.priority }
-      : { name: '', mode: 'road' as const, km: '10', dplus: '', date: null as string | null, goal: '', priority: 'B' as 'B' | 'C' };
+      ? { name: existing.name, city: existing.city ?? '', country: existing.country ?? '', mode: existing.mode, km: String(existing.km), dplus: String(existing.dplus ?? ''), date: existing.date as string | null, goal: existing.goalTime ?? '', priority: existing.priority }
+      : { name: '', city: '', country: 'Brasil', mode: 'road' as const, km: '10', dplus: '', date: null as string | null, goal: '', priority: 'B' as 'B' | 'C' };
   const [f, setF] = useState(init);
   const [busy, setBusy] = useState(false);
   const up = (patch: Partial<typeof f>) => setF(prev => ({ ...prev, ...patch }));
@@ -36,12 +36,13 @@ export default function RaceForm() {
   const error = !(km > 0) ? 'Informe a distância.'
     : !date ? 'Escolha a data da prova.'
     : isTarget && date < addDays(today, 14) ? 'A prova alvo precisa estar a pelo menos 2 semanas.'
-    : !isTarget && date < today ? 'A data já passou.'
+    : !isTarget && date < today ? 'A data já passou. Para guardar uma prova que você já correu, use "Já fiz uma" na aba Provas.'
     : !isTarget && (p.goal ?? 'race') === 'race' && date >= p.raceDate ? 'Provas B e C precisam ser antes da prova alvo. Para mudar a prova alvo, edite-a na aba Provas.'
     : isTarget && f.mode === 'road' && !ROAD.includes(km) ? 'Na rua, a prova alvo precisa ser 5, 10, 21 ou 42 km.'
     : f.goal && !parseTime(f.goal) ? 'Tempo-alvo no formato h:mm:ss ou mm:ss.' : '';
   const race: Race | null = !error && date ? {
     id: existing?.id ?? `p${Date.now().toString(36)}`, name: f.name.trim(), date, mode: f.mode, km,
+    ...(f.city.trim() ? { city: f.city.trim() } : {}), ...(f.country.trim() ? { country: f.country.trim() } : {}),
     ...(f.mode === 'trail' && Number(f.dplus) > 0 ? { dplus: Number(f.dplus) } : {}), priority: f.priority, ...(f.goal ? { goalTime: f.goal } : {}),
   } : null;
   const warns = race && !isTarget ? raceWarnings(p, race) : [];
@@ -53,7 +54,7 @@ export default function RaceForm() {
     try {
       if (isTarget) {
         await changeProfile({
-          ...p!, goal: 'race', maintainKm: undefined, raceName: race.name || undefined, mode: race.mode, raceDate: date, goalTime: race.goalTime,
+          ...p!, goal: 'race', maintainKm: undefined, raceName: race.name || undefined, raceCity: race.city, raceCountry: race.country, mode: race.mode, raceDate: date, goalTime: race.goalTime,
           ...(race.mode === 'road' ? { goalDist: km, trailKm: undefined, trailDplus: undefined } : { trailKm: km, trailDplus: race.dplus ?? 0 }),
         }, 'Prova alvo atualizada: o plano foi recalculado até a nova prova.');
       } else await saveRace(race);
@@ -73,6 +74,10 @@ export default function RaceForm() {
       </View>
 
       <Field label="Nome da prova" value={f.name} onChangeText={v => up({ name: v })} placeholder="ex.: Meia de São Paulo" />
+      <FieldRow>
+        <Field label="Cidade (opcional)" value={f.city} onChangeText={v => up({ city: v })} placeholder="ex.: Campos do Jordão" />
+        <Field label="País" value={f.country} onChangeText={v => up({ country: v })} placeholder="Brasil" />
+      </FieldRow>
       <View><Label>Modalidade</Label><Choice options={[['road', 'Rua'], ['trail', 'Trail']]} value={f.mode} onChange={v => up({ mode: v, km: v === 'road' && !ROAD.includes(km) ? '10' : f.km })} columns={2} /></View>
       {f.mode === 'road' ? (
         <View>

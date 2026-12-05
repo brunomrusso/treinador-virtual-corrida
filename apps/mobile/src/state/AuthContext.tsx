@@ -2,6 +2,7 @@ import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { LEGAL } from '../legal';
 import { supabase } from '../lib/supabase';
+import { clearResultsCache } from '../lib/raceHistory';
 
 /** ok = aceitou a versão atual dos termos e o uso de dados de saúde; missing = precisa aceitar; null = verificando */
 type Consent = 'ok' | 'missing' | null;
@@ -39,7 +40,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [userId]);
 
   return (
-    <AuthCtx.Provider value={{ session, loading: loading || (!!userId && consent === null), consent, acceptConsent, signOut: async () => { await supabase.auth.signOut(); } }}>
+    <AuthCtx.Provider value={{ session, loading: loading || (!!userId && consent === null), consent, acceptConsent, signOut: async () => { clearResultsCache(); await supabase.auth.signOut(); } }}>
       {children}
     </AuthCtx.Provider>
   );

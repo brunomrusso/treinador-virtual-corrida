@@ -15,7 +15,7 @@ export type HrSource = 'lab' | 'field' | 'estimate';
 export type TestKind = '3k' | '5k' | '30min' | 'race';
 
 /** Prova no meio do ciclo. B = importante (mini-polimento e recuperação); C = treino (sem polimento). */
-export interface Race { id: string; name: string; date: ISODate; mode: Mode; km: number; dplus?: number; priority: 'B' | 'C'; goalTime?: string }
+export interface Race { id: string; name: string; date: ISODate; mode: Mode; km: number; dplus?: number; priority: 'B' | 'C'; goalTime?: string; city?: string; country?: string }
 
 export interface ZoneSettings {
   guide: Guide;
@@ -76,6 +76,9 @@ export interface AthleteProfile {
   /** Manutenção: volume semanal a manter (km) */
   maintainKm?: number;
   raceName?: string;
+  /** Onde é a prova-alvo (opcional) */
+  raceCity?: string;
+  raceCountry?: string;
   /** Data da prova-alvo; nos outros objetivos, a data da tomada de tempo ou o fim do horizonte atual (manutenção) */
   raceDate: ISODate;
   goalTime?: string;
